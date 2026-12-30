@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "isensehostility.lost_expedition.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockEntityTypeMixin",
+    "BrushableBlockEntityAccessor",
+    "BrushableBlockEntityMixin",
+    "EntityMixin",
+    "LivingEntityMixin",
+    "MobMixin",
+    "SculkBlocksMixin",
+    "SinglePoolElementAccessor",
+    "StructureStartMixin",
+    "StructureTemplateAccessor",
+    "VaultServerDataAccessor",
+    "VaultServerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

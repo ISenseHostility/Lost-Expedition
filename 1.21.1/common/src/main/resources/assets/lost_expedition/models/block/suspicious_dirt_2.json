@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "lost_expedition:block/suspicious_dirt_2"
+  }
+}

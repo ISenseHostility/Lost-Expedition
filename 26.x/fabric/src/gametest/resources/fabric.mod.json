@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "lost_expedition_gametest",
+  "version": "1.0.0",
+  "name": "Lost Expedition GameTests",
+  "description": "Development-only game tests. Not shipped in the mod jar.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "isensehostility.lost_expedition.gametest.WorldCheck"
+    ],
+    "fabric-gametest": [
+      "isensehostility.lost_expedition.gametest.DigGameTests",
+      "isensehostility.lost_expedition.gametest.RelicGameTests"
+    ]
+  },
+  "depends": {
+    "lost_expedition": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

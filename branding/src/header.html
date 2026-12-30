@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lost Expedition: section header</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { width: 1600px; height: 160px; }
+  .title { position: absolute; left: 200px; top: 26px; }
+  .wordmark { font-size: 100px; --o: 6px; }
+</style>
+</head>
+<body>
+<div id="art">
+  <div class="layer">
+    <div class="title wordmark">
+      <span class="back"></span>
+      <span class="front"><i class="paper"></i></span>
+    </div>
+  </div>
+</div>
+<script>
+  const { C, px, vGradient, glow, draw, compose, outline, S, frame, rng, textures, clock, sway, loop, during, glint, show, stars, parchment, trail, param } = PX;
+  const W = 200, H = 20, SCALE = 8;
+  const title = param('title', 'Section');
+  const iconName = param('icon', 'star');
+  document.querySelector('.back').textContent = title;
+  document.querySelector('.front i').textContent = title;
+
+  const RELICS = ['item/felt_wraps', 'item/filed_key', 'item/forged_signet', 'item/pearl_charm'];
+  Promise.all([document.fonts.ready, textures(RELICS)]).then(([, tex]) => show(W, H, SCALE, (c) => paint(c, tex), 24))
+    .catch((e) => console.error(e.message));
+
+  function paint(c, tex) {
+    vGradient(c, 0, 0, W, H, [C.n2, C.n3, C.n4]);
+    const inside = frame(c, W, H, 3, C.ink, null);
+    const inner = (x, y) => inside(x, y) && x > 0 && y > 0 && x < W - 1 && y < H - 1;
+
+    // Bevel: light from above on the top edge, shadow at the bottom.
+    for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.n5); px(c, x, H - 2, C.n1); }
+
+    // Half an old map lies on the right. Its left edge is torn.
+    const titleEnd = Math.ceil((200 + document.querySelector('.title').offsetWidth) / SCALE);
+    const rand = rng(title.length * 13 + 7);
+    stars(c, titleEnd + 8, 9, title.length + 40, 9, (x, y) => inner(x, y) && y > 1 && x > titleEnd + 2);
+    const edge = titleEnd + 12, tear = [];
+    for (let y = 0, at = 0; y < H; y++) { at = Math.max(-2, Math.min(3, at + Math.round((rand() - 0.5) * 4))); tear.push(edge + at); }
+    const map = (x, y) => inner(x, y) && y > 1 && y < H - 2 && x >= tear[y];
+    for (let y = 1; y < H - 1; y++) for (let x = edge - 5; x < W - 1; x++) {
+      if (inner(x, y) && !map(x, y) && (map(x + 1, y) || map(x, y + 1) || map(x, y - 1))) px(c, x, y, C.ink);
+    }
+    parchment(c, edge - 4, 2, W - edge + 3, H - 4, title.length, map);
+    for (let y = 2; y < H - 2; y++) for (let x = tear[y]; x < W - 1; x++) {
+      if (!map(x - 1, y)) px(c, x, y, C.paperLight);
+      else if (!map(x, y + 1)) px(c, x, y, C.paperDim);
+    }
+    // Folds in the paper.
+    for (let x = W - 26; x > edge + 6; x -= 34) for (let y = 2; y < H - 2; y++) px(c, x, y, y % 4 === 1 ? C.paperDim : '#dcc797');
+
+    // Little mountains, trees and water, away from the route.
+    const route = [[edge + 7, 13]];
+    for (let x = edge + 19; x < W - 26; x += 11 + Math.floor(rand() * 7)) route.push([x, 5 + Math.floor(rand() * 10)]);
+    route.push([W - 14, 9]);
+    const near = (x, y) => route.some(([rx, ry], i) => {
+      const [nx, ny] = route[i + 1] || [rx, ry], t = Math.max(0, Math.min(1, (x - rx) / Math.max(1, nx - rx)));
+      return x > rx - 5 && x < nx + 5 && Math.abs(ry + (ny - ry) * t - y) < 5;
+    });
+    const signs = [
+      ['..a..', '.aba.', 'ab.ba'],
+      ['.a.', 'aaa', '.b.'],
+      ['.aa..aa', 'a..aa..'],
+      ['.aaa.', 'a.b.a', 'aaaaa'],
+    ];
+    for (let k = 0; k < 40; k++) {
+      const x = edge + 5 + Math.floor(rand() * (W - edge - 14)), y = 3 + Math.floor(rand() * 11), sign = signs[Math.floor(rand() * signs.length)];
+      if (near(x + 2, y + 1) || !map(x - 1, y) || x > W - 24) continue;
+      let clear = true;
+      for (let j = -1; j < 4; j++) for (let i = -2; i < 9; i++) { const d = c.getImageData(x + i, y + j, 1, 1).data; if (d[0] < 200) clear = false; }
+      if (clear) sign.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.' && map(x + i, y + j)) px(c, x + i, y + j, ch === 'a' ? C.paperDark : C.paperDim); }));
+    }
+
+    // The route is walked from the tear to the X, which gets a shine when it's reached.
+    const walked = clock.at === 0 ? 1 : during(0.04, 0.6);
+    const [hx, hy] = trail(c, route, walked);
+    const there = walked >= 1 ? during(0.64, 0.22) : 0;
+    draw(c, S.cross(9, C.red), W - 14, 5);
+    if (there > 0 && there < 1) draw(c, glint(S.cross(9, C.red), there), W - 14, 5);
+    if (walked < 1) { px(c, hx, hy - 1, C.redDeep); px(c, hx, hy, C.redDeep); px(c, hx + 1, hy, C.redDeep); px(c, hx + 1, hy - 1, C.red); }
+
+    // Icon slot on the left. Every icon moves a little.
+    const bob = Math.round(0.8 * sway());
+    const icons = {
+      compass: () => S.compass(0.7 + 0.5 * sway() * Math.cos(Math.PI * loop())),
+      star: () => {
+        // Twinkles in two corners.
+        const shine = sway(), dot = (color) => ({ w: 1, h: 1, data: [[color]] }), parts = [[S.star(), 2, 2]];
+        [[2, 3], [12, 11]].forEach(([x, y]) => {
+          if (shine > 0.75) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([i, j]) => parts.push([dot(C.goldLight), x + i, y + j]));
+          if (shine > 0.3) parts.push([dot(C.white), x, y]);
+        });
+        return compose(15, 15, parts);
+      },
+      tent: () => S.campfire(),
+      relics: () => outline(tex[RELICS[Math.floor(loop() * 4)]]),
+      gear: () => S.gear(15, loop() * Math.PI / 4),
+      pack: () => S.pack(),
+      puzzle: () => S.puzzle(),
+      question: () => S.question(),
+      hammer: () => S.hammer(),
+      bubble: () => S.bubble([3, 0, 1, 2][Math.floor(loop() * 4)]),
+      arrow: () => {
+        const a = S.arrow(), t = S.tray();
+        return compose(t.w, a.h + t.h - 2, [[t, 0, a.h - 2], [a, 1, bob]]);
+      },
+    };
+    const spr = icons[iconName]();
+    const slot = { x: 3, y: 1, w: 18, h: 18 };
+    glow(c, slot.x + slot.w / 2, slot.y + slot.h / 2, 11, [C.n4, C.n5], (x, y) => inside(x, y) && y > 1 && y < H - 2);
+    const [right, down] = { pack: [0, bob], puzzle: [Math.max(0, bob), 0], question: [0, bob], hammer: [0, sway(2) > 0.6 ? 1 : 0] }[iconName] || [0, 0];
+    draw(c, spr, slot.x + Math.floor((slot.w - spr.w) / 2) + right, slot.y + Math.floor((slot.h - spr.h) / 2) + down);
+
+    frame(c, W, H, 3, C.ink, null);
+  }
+</script>
+</body>
+</html>

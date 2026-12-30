@@ -1,0 +1,7 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+}
+
+// The version the shared sources are currently switched to. Change it with the "Set active project"
+// tasks (or the Stonecutter IntelliJ plugin), not by hand, so the comments in the code are updated too.
+stonecutter.active '26.4'

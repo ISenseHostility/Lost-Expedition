@@ -1,0 +1,20 @@
+{
+  "parent": "lost_expedition:root",
+  "display": {
+    "icon": {
+      "item": "lost_expedition:field_journal"
+    },
+    "title": {
+      "translate": "advancements.lost_expedition.whole_story.title"
+    },
+    "description": {
+      "translate": "advancements.lost_expedition.whole_story.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

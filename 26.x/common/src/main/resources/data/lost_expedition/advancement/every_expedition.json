@@ -1,0 +1,20 @@
+{
+  "parent": "lost_expedition:whole_story",
+  "display": {
+    "icon": {
+      "id": "lost_expedition:relic_scrap"
+    },
+    "title": {
+      "translate": "advancements.lost_expedition.every_expedition.title"
+    },
+    "description": {
+      "translate": "advancements.lost_expedition.every_expedition.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

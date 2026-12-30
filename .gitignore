@@ -1,0 +1,37 @@
+# Gradle
+build/
+.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Run directories
+run/
+runs/
+
+# IntelliJ IDEA
+.idea/
+out/
+*.iml
+*.ipr
+*.iws
+
+# Eclipse / VS Code
+bin/
+.classpath
+.project
+.settings/
+.metadata/
+*.launch
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (tools/)
+__pycache__/
+*.pyc
+
+# Node (branding/)
+node_modules/
+package-lock.json
+branding/build/

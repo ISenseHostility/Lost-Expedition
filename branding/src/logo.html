@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lost Expedition: logo</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { display: flex; align-items: center; gap: 40px; padding: 16px 24px 28px 16px; }
+  .wordmark { font-size: 156px; --o: 8px; margin-top: -10px; }
+</style>
+</head>
+<body>
+<div id="art">
+  <div id="icon"></div>
+  <div class="wordmark">
+    <span class="back">Lost Expedition</span>
+    <span class="front"><i class="paper">Lost</i> <i class="amber">Expedition</i></span>
+  </div>
+</div>
+<script>
+  PX.show(32, 32, 8, (c) => c.drawImage(PX.icon(PX.clock.at), 0, 0), 24, document.getElementById('icon'));
+</script>
+</body>
+</html>

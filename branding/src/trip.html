@@ -1,0 +1,105 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lost Expedition: your first trip</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { width: 1600px; height: 384px; }
+  .step { position: absolute; width: 304px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .step b {
+    font: 44px/0.8 'Jersey 10', sans-serif; font-weight: normal; color: var(--paper); white-space: nowrap;
+    text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink),
+      4px 4px 0 var(--ink), -4px 4px 0 var(--ink), 0 8px 0 var(--ink);
+  }
+  .step span { font: 700 14px/1.3 'Silkscreen', monospace; letter-spacing: 1px; color: var(--teal-light); margin-top: 8px; }
+  .num {
+    position: absolute; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;
+    font: 40px/1 'Jersey 10', sans-serif; color: var(--paper-light); text-shadow: 0 4px 0 var(--ink);
+  }
+</style>
+</head>
+<body>
+<div id="art"><div class="layer" id="labels"></div></div>
+<script>
+  const { C, px, vGradient, glow, draw, outline, bevel, mask, S, frame, textures, clock, sway, during, glint, parchment, trail, show, flicker } = PX;
+  const SCALE = 8, W = 200, H = 48, CARD = 28, GAP = 10, X0 = 10, Y0 = 4, CH = 26;
+  const DIRT = [0, 1, 2, 3].map((i) => 'block/suspicious_dirt_' + i);
+
+  textures([...DIRT, 'item/torn_page', 'item/field_journal', 'item/filed_key']).then((tex) => {
+    // One thing after the other hops up with a shine.
+    const hop = (from, high = 2) => -Math.round(high * Math.sin(Math.PI * during(from, 0.14)));
+    const crop = (spr, x0, w, h) => ({ w, h, data: spr.data.slice(0, h).map((row) => row.slice(x0, x0 + w)) });
+    const STEPS = [
+      { title: 'Find a camp', detail: 'Tents, barrels, no people', paint: (c, x, y, inCard) => {
+        // Only the front of the tent fits on the card.
+        const tent = S.tent(), small = crop(tent, 1, 24, tent.h);
+        for (let j = 0; j < small.h; j++) for (let i = 0; i < small.w; i++) if (small.data[j][i] && inCard(x - 12 + i, y - 11 + j)) px(c, x - 12 + i, y - 11 + j, small.data[j][i]);
+      } },
+      { title: 'Brush the dirt', detail: '6 patches in each camp', paint: (c, x, y) => {
+        const stage = clock.at === 0 ? 2 : Math.min(3, Math.floor(during(0.12, 0.3) * 4));
+        draw(c, outline(tex[DIRT[stage]]), x - 9, y - 9);
+        const swing = clock.at > 0 && clock.at < 22 ? Math.round(2.2 * Math.sin(2 * Math.PI * clock.at / 6)) : 0;
+        draw(c, S.brush(), x - 4 + swing, y - 12);
+        [2, 7, 12, 17].forEach((start, i) => {
+          const t = clock.at - start, side = i % 2 ? 1 : -1, X = Math.round(x + side * (2 + 0.9 * t)), Y = Math.round(y + 2 - 1.1 * t + 0.15 * t * t);
+          if (t > 0 && t < 8) { px(c, X, Y, C.e6); px(c, X - side, Y + 1, C.e4); }
+        });
+      } },
+      { title: 'Read the pages', detail: '3 pages, 1 destination', paint: (c, x, y) => {
+        draw(c, outline(tex['item/field_journal']), x - 3, y - 4);
+        draw(c, glint(outline(tex['item/torn_page']), during(0.42, 0.2)), x - 14, y - 12 + hop(0.42));
+      } },
+      { title: 'Follow the map', detail: 'X marks what they wanted', paint: (c, x, y) => {
+        const inside = (X, Y) => X >= x - 10 && X < x + 10 && Y >= y - 9 && Y < y + 9;
+        for (let Y = y - 10; Y < y + 10; Y++) for (let X = x - 11; X < x + 11; X++) if (!inside(X, Y) && (inside(X + 1, Y) || inside(X - 1, Y) || inside(X, Y - 1) || inside(X, Y + 1))) px(c, X, Y, C.ink);
+        parchment(c, x - 10, y - 9, 20, 18, 4, inside);
+        for (let X = x - 10; X < x + 10; X++) { px(c, X, y - 9, C.paperLight); px(c, X, y + 8, C.paperDim); }
+        [[-6, -5], [2, 4], [5, 5]].forEach(([i, j]) => { px(c, x + i, y + j, C.paperDark); px(c, x + i - 1, y + j + 1, C.paperDark); px(c, x + i + 1, y + j + 1, C.paperDark); });
+        trail(c, [[x - 8, y + 5], [x - 3, y + 1], [x, y + 2], [x + 4, y - 3]], clock.at === 0 ? 1 : during(0.55, 0.16), C.red, 2, 1);
+        draw(c, S.cross(5, C.red), x + 3, y - 7);
+      } },
+      { title: 'Finish the trip', detail: 'Their relic gets you in', paint: (c, x, y) => {
+        draw(c, glint(outline(tex['item/filed_key']), during(0.76, 0.2)), x - 9, y - 9 + hop(0.76));
+      } },
+    ];
+
+    show(W, H, SCALE, (c) => {
+      vGradient(c, 0, 0, W, H, [C.n4, C.n3, C.n3, C.n2]);
+      frame(c, W, H, 4, C.ink, null);
+      for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.n5); px(c, x, H - 2, C.n1); }
+
+      STEPS.forEach((step, i) => {
+        const x0 = X0 + i * (CARD + GAP);
+
+        // A card with a lit top edge, glowing a little behind its picture.
+        draw(c, bevel(CARD - 2, CH - 2, () => true, { fill: C.n2, light: C.n5, dark: C.n1, outline: C.ink }), x0, Y0);
+        const cx = x0 + CARD / 2, cy = Y0 + CH / 2;
+        const inCard = (x, y) => x > x0 + 1 && x < x0 + CARD - 2 && y > Y0 + 1 && y < Y0 + CH - 2;
+        glow(c, cx, cy, 12, i === 0 ? ['#26284a', '#3d2f48', '#5c3a42'] : i === 4 ? ['#26284a', '#3b3548', '#5a4742', '#7a5b3e'] : [C.n3, C.n4], inCard);
+        step.paint(c, cx, cy, inCard);
+
+        // The number, on a red seal in the corner.
+        draw(c, bevel(5, 5, (x, y) => !((x === 0 || x === 4) && (y === 0 || y === 4)), { fill: C.red, light: C.redLight, dark: C.redDark, outline: C.ink }), x0 - 1, Y0 - 2);
+
+        // An arrow to the next one, nudged along as the story moves on.
+        if (i < STEPS.length - 1) {
+          const t = during(0.2 + i * 0.16, 0.1), nudge = Math.round(1.4 * Math.sin(Math.PI * t));
+          draw(c, S.next(), x0 + CARD + nudge, Y0 + 9);
+        }
+      });
+      frame(c, W, H, 4, C.ink, null);
+    }, 48);
+
+    const labels = document.getElementById('labels');
+    STEPS.forEach((step, i) => {
+      const x = (X0 + i * (CARD + GAP)) * SCALE;
+      labels.insertAdjacentHTML('beforeend', `
+        <div class="num" style="left:${x - 4}px;top:${(Y0 - 2) * SCALE + 6}px">${i + 1}</div>
+        <div class="step" style="left:${x + CARD * SCALE / 2 - 152}px;top:264px"><b>${step.title}</b><span>${step.detail}</span></div>`);
+    });
+  }).catch((e) => console.error(e.message));
+</script>
+</body>
+</html>

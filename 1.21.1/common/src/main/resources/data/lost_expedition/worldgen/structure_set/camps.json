@@ -1,0 +1,26 @@
+{
+  "structures": [
+    {
+      "structure": "lost_expedition:camp_oak",
+      "weight": 1
+    },
+    {
+      "structure": "lost_expedition:camp_spruce",
+      "weight": 1
+    },
+    {
+      "structure": "lost_expedition:camp_acacia",
+      "weight": 1
+    },
+    {
+      "structure": "lost_expedition:camp_jungle",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1470258369,
+    "spacing": 32,
+    "separation": 10
+  }
+}

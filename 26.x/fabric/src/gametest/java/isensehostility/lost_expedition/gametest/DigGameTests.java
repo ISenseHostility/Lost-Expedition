@@ -1,0 +1,416 @@
+package isensehostility.lost_expedition.gametest;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.serialization.JsonOps;
+import io.netty.channel.embedded.EmbeddedChannel;
+import isensehostility.lost_expedition.LostExpedition;
+import isensehostility.lost_expedition.dig.DigSite;
+import isensehostility.lost_expedition.dig.DigSites;
+import isensehostility.lost_expedition.dig.Expedition;
+import isensehostility.lost_expedition.dig.ExpeditionData;
+import isensehostility.lost_expedition.dig.Expeditions;
+import isensehostility.lost_expedition.item.RelicItem;
+import isensehostility.lost_expedition.journal.JournalEntry;
+import isensehostility.lost_expedition.journal.Journals;
+import isensehostility.lost_expedition.journal.TornPage;
+import isensehostility.lost_expedition.mixin.BrushableBlockEntityAccessor;
+import isensehostility.lost_expedition.registry.ModContent;
+import isensehostility.lost_expedition.registry.ModTags;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.commands.PlaceCommand;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.phys.AABB;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+
+/** Camps, digging and the journal. */
+public class DigGameTests {
+    /** Camps are bigger than a test's plot, so they go somewhere out of the way. Every camp gets its own place. */
+    private static int campsPlaced;
+    private static int playersMade;
+
+    @GameTest
+    public void mixinsApply(GameTestHelper helper) {
+        // Loads every mixin target. A mixin that doesn't apply throws here.
+        MixinEnvironment.getCurrentEnvironment().audit();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void expeditionsAreComplete(GameTestHelper helper) {
+        var expeditions = Expeditions.all(helper.getLevel().getServer());
+        helper.assertTrue(expeditions.size() == 4, "Expected 4 expeditions, got " + expeditions.keySet());
+        var structures = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        expeditions.forEach((id, expedition) -> {
+            helper.assertTrue(expedition.relic() instanceof RelicItem, id + " has no relic");
+            helper.assertTrue(structures.get(expedition.destination()).map(set -> set.size() > 0).orElse(false), id + " is headed nowhere");
+            assertTranslated(helper, Expedition.name(id));
+            assertTranslated(helper, Expedition.destinationName(id));
+            for (int story = 0; story < expedition.stories(); story++) {
+                for (int page = 0; page < TornPage.PAGES; page++) {
+                    assertTranslated(helper, Expedition.page(id, story, page));
+                }
+            }
+        });
+        for (Item item : ModContent.creativeItems()) {
+            assertTranslated(helper, new ItemStack(item).getHoverName());
+        }
+        for (String advancement : List.of("root", "relic", "whole_story", "every_expedition")) {
+            helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(LostExpedition.id(advancement)) != null, "No advancement " + advancement);
+        }
+        helper.succeed();
+    }
+
+    private static void assertTranslated(GameTestHelper helper, Component text) {
+        helper.assertTrue(!text.getString().contains("lost_expedition"), "Not translated: " + text.getString());
+    }
+
+    @GameTest(maxTicks = 400)
+    public void everyCampHasSixPatches(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int camps = 0;
+        for (Holder<Structure> camp : level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getTagOrEmpty(ModTags.CAMPS)) {
+            for (int i = 0; i < 2; i++) {
+                List<BlockPos> patches = placeCamp(helper, (Holder.Reference<Structure>) camp);
+                helper.assertTrue(patches.size() == DigSite.PATCHES, camp + " has " + patches.size() + " patches");
+                Set<Long> seeds = new HashSet<>();
+                for (BlockPos pos : patches) {
+                    BrushableBlockEntityAccessor patch = (BrushableBlockEntityAccessor) level.getBlockEntity(pos);
+                    helper.assertTrue(DigSites.CAMP_SUPPLIES.equals(patch.lost_expedition$getLootTable()), "A patch has no loot table");
+                    seeds.add(patch.lost_expedition$getLootTableSeed());
+                    helper.assertTrue(level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty(), camp + " has a patch below " + level.getBlockState(pos.above()));
+                }
+                helper.assertTrue(seeds.size() == 1 && !seeds.contains(0L), "The patches should all point to one camp, got " + seeds);
+                camps++;
+            }
+        }
+        helper.assertTrue(camps > 0, "There are no camps");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aCampHoldsThreePagesARelicAndSupplies(GameTestHelper helper) {
+        for (int i = 0; i < 8; i++) {
+            ServerPlayer player = player(helper);
+            List<ItemStack> finds = new ArrayList<>();
+            for (BlockPos pos : placeCamp(helper)) {
+                finds.add(dig(helper, pos, player));
+                helper.assertTrue(helper.getLevel().getBlockState(pos).is(Blocks.DIRT), "Brushing should leave dirt");
+            }
+            assertFinds(helper, finds, 2);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aCampThatGeneratesAgainHasEverythingAgain(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        var camps = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE).getTagOrEmpty(ModTags.CAMPS);
+        var camp = (Holder.Reference<Structure>) camps.iterator().next();
+        BlockPos pos = new BlockPos(3000, 0, 4000);
+        for (int i = 0; i < 2; i++) {
+            List<ItemStack> finds = new ArrayList<>();
+            placeCamp(helper, camp, pos).forEach(patch -> finds.add(dig(helper, patch, player)));
+            assertFinds(helper, finds, 2);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void breakingPatchesOnlyCostsSupplies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = player(helper);
+        // Two patches broken before brushing them.
+        List<BlockPos> patches = placeCamp(helper);
+        breakBlock(level, patches.remove(0), player);
+        breakBlock(level, patches.remove(0), player);
+        List<ItemStack> finds = new ArrayList<>();
+        patches.forEach(pos -> finds.add(dig(helper, pos, player)));
+        assertFinds(helper, finds, 0);
+
+        // Two broken halfway through, whatever was in them.
+        List<BlockPos> others = placeCamp(helper);
+        for (int i = 0; i < 2; i++) {
+            BlockPos pos = others.remove(0);
+            brush(level, pos, player, 1);
+            helper.assertTrue(!((BrushableBlockEntity) level.getBlockEntity(pos)).getItem().isEmpty(), "One stroke should show the find");
+            breakBlock(level, pos, player);
+        }
+        List<ItemStack> left = new ArrayList<>();
+        others.forEach(pos -> left.add(dig(helper, pos, player)));
+        assertFinds(helper, left, 0);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aKnownRelicTurnsIntoScraps(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        for (var expedition : Expeditions.all(helper.getLevel().getServer()).values()) {
+            player.getInventory().add(new ItemStack(expedition.relic()));
+        }
+        List<ItemStack> finds = new ArrayList<>();
+        placeCamp(helper).forEach(pos -> finds.add(dig(helper, pos, player)));
+        helper.assertTrue(finds.stream().noneMatch(find -> find.getItem() instanceof RelicItem), "Got a second relic");
+        helper.assertTrue(finds.stream().anyMatch(find -> find.is(ModContent.relicScrap) && find.getCount() == 3), "Expected 3 scraps, got " + finds);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void otherSitesGiveScrapsNow(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = player(helper);
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        Set<String> kept = new TreeSet<>();
+        int scraps = 0;
+        for (int i = 1; i <= 300; i++) {
+            level.setBlockAndUpdate(pos, Blocks.SUSPICIOUS_GRAVEL.defaultBlockState());
+            ((BrushableBlockEntity) level.getBlockEntity(pos)).setLootTable(BuiltInLootTables.TRAIL_RUINS_ARCHAEOLOGY_COMMON, i);
+            ItemStack find = dig(helper, pos, player);
+            if (find.is(ModContent.relicScrap)) {
+                scraps++;
+            } else {
+                kept.add(BuiltInRegistries.ITEM.getKey(find.getItem()).getPath());
+            }
+        }
+        helper.assertTrue(scraps > 40 && scraps < 140, "Expected about 85 scraps in 300 finds, got " + scraps);
+        helper.assertTrue(kept.contains("emerald") && kept.contains("wheat"), "The usual finds should still turn up, got " + kept);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void readingPagesFillsTheJournal(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = player(helper);
+        List<ItemStack> pages = new ArrayList<>();
+        for (BlockPos pos : placeCamp(helper)) {
+            ItemStack find = dig(helper, pos, player);
+            if (find.is(ModContent.tornPage)) {
+                pages.add(find);
+            }
+        }
+        helper.assertTrue(pages.size() == 3, "Expected 3 pages, got " + pages);
+        ItemStack copy = pages.get(0).copy();
+        for (ItemStack page : pages) {
+            use(player, page);
+            helper.assertTrue(player.getMainHandItem().isEmpty(), "Reading should use up the page");
+        }
+        helper.assertTrue(count(player, ModContent.fieldJournal) == 1, "Expected one free journal");
+        use(player, copy);
+        helper.assertTrue(player.getMainHandItem().is(ModContent.tornPage), "A page that's already in the journal shouldn't be used up");
+
+        List<JournalEntry> journal = ExpeditionData.of(level.getServer()).journal(player.getUUID());
+        helper.assertTrue(journal.size() == 1 && journal.get(0).complete(), "Expected one complete story, got " + journal);
+        // This flat test world has nowhere to go. WorldCheck has the version with a map.
+        helper.assertTrue(journal.get(0).destination().isEmpty(), "There shouldn't be a destination here");
+        helper.assertTrue(hasAdvancement(player, "whole_story"), "No advancement for a whole story");
+        helper.assertTrue(!hasAdvancement(player, "every_expedition"), "One expedition isn't every expedition");
+
+        ItemStack book = new ItemStack(ModContent.fieldJournal);
+        use(player, book);
+        var content = player.getMainHandItem().get(DataComponents.WRITTEN_BOOK_CONTENT);
+        helper.assertTrue(content != null && content.pages().size() == 5, "Expected a cover, three pages and a destination, got " + content);
+        for (var page : content.pages()) {
+            helper.assertTrue(!page.raw().getString().contains("lost_expedition"), "Not translated: " + page.raw().getString());
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void allExpeditionsEarnTheLastAdvancement(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        int camp = 1;
+        for (Identifier id : Expeditions.all(helper.getLevel().getServer()).keySet()) {
+            helper.assertTrue(!hasAdvancement(player, "every_expedition"), "Too early for the last advancement");
+            for (int page = 0; page < TornPage.PAGES; page++) {
+                Journals.read(player, new TornPage(GlobalPos.of(helper.getLevel().dimension(), new BlockPos(camp, 0, 0)), id, 0, page));
+            }
+            camp++;
+        }
+        helper.assertTrue(hasAdvancement(player, "every_expedition"), "No advancement for all expeditions");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void savedDataSurvivesARoundTrip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = player(helper);
+        List<BlockPos> patches = placeCamp(helper);
+        ItemStack first = dig(helper, patches.get(0), player);
+        Journals.read(player, first.get(ModContent.TORN_PAGE_CONTENT));
+        ExpeditionData data = ExpeditionData.of(level.getServer());
+        var json = ExpeditionData.CODEC.encodeStart(JsonOps.INSTANCE, data).getOrThrow();
+        var again = ExpeditionData.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+        helper.assertTrue(again.journal(player.getUUID()).equals(data.journal(player.getUUID())), "The journal changed");
+        helper.assertTrue(json.equals(ExpeditionData.CODEC.encodeStart(JsonOps.INSTANCE, again).getOrThrow()), "The camps changed");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 160)
+    public void suspiciousDirtStaysPutAndFillsBackIn(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 3, 2);
+        helper.setBlock(pos, ModContent.suspiciousDirt);
+        BlockPos absolute = helper.absolutePos(pos);
+        ((BrushableBlockEntity) helper.getLevel().getBlockEntity(absolute)).setLootTable(DigSites.CAMP_SUPPLIES, 7);
+        brush(helper.getLevel(), absolute, player(helper), 5);
+        helper.assertTrue(helper.getBlockState(pos).getValue(BlockStateProperties.DUSTED) > 0, "Brushing should show");
+        helper.runAfterDelay(140, () -> {
+            helper.assertBlockPresent(ModContent.suspiciousDirt, pos);
+            helper.assertTrue(helper.getBlockState(pos).getValue(BlockStateProperties.DUSTED) == 0, "It should fill back in when nobody brushes it");
+            helper.succeed();
+        });
+    }
+
+    private static void assertFinds(GameTestHelper helper, List<ItemStack> finds, int supplies) {
+        Set<Integer> pages = new HashSet<>();
+        int relics = 0;
+        int others = 0;
+        for (ItemStack find : finds) {
+            TornPage page = find.get(ModContent.TORN_PAGE_CONTENT);
+            if (page != null) {
+                pages.add(page.page());
+            } else if (find.getItem() instanceof RelicItem) {
+                relics++;
+            } else if (!find.isEmpty()) {
+                others++;
+            }
+        }
+        helper.assertTrue(pages.size() == 3 && relics == 1 && others == supplies, "Expected 3 pages, a relic and " + supplies + " supplies, got " + finds);
+    }
+
+    static boolean hasAdvancement(ServerPlayer player, String name) {
+        AdvancementHolder advancement = player.level().getServer().getAdvancements().get(LostExpedition.id(name));
+        return player.getAdvancements().getOrStartProgress(advancement).isDone();
+    }
+
+    static int count(ServerPlayer player, Item item) {
+        int count = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            count += stack.is(item) ? stack.getCount() : 0;
+        }
+        return count;
+    }
+
+    /** A survival player with a connection, as Fabric's FakePlayer can't earn advancements. */
+    static ServerPlayer player(GameTestHelper helper) {
+        return player(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1)));
+    }
+
+    static ServerPlayer player(ServerLevel level, BlockPos pos) {
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "tester-" + ++playersMade), false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.setGameMode(GameType.SURVIVAL);
+        player.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        return player;
+    }
+
+    static void use(ServerPlayer player, ItemStack stack) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+    }
+
+    private static List<BlockPos> placeCamp(GameTestHelper helper) {
+        var camps = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE).getTagOrEmpty(ModTags.CAMPS).iterator();
+        return placeCamp(helper, (Holder.Reference<Structure>) camps.next());
+    }
+
+    /** Places a camp and returns where its suspicious dirt is. */
+    private static List<BlockPos> placeCamp(GameTestHelper helper, Holder.Reference<Structure> camp) {
+        return placeCamp(helper, camp, new BlockPos(3000 + campsPlaced++ * 160, 0, 3000));
+    }
+
+    private static List<BlockPos> placeCamp(GameTestHelper helper, Holder.Reference<Structure> camp, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                level.getChunk((pos.getX() >> 4) + x, (pos.getZ() >> 4) + z);
+            }
+        }
+        int ground = level.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ());
+        try {
+            PlaceCommand.placeStructure(level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(level), camp, pos);
+        } catch (Exception e) {
+            throw new IllegalStateException("Couldn't place " + camp, e);
+        }
+        List<BlockPos> patches = new ArrayList<>();
+        for (BlockPos at : BlockPos.betweenClosed(pos.offset(-56, ground - 16, -56), pos.offset(56, ground + 16, 56))) {
+            if (level.getBlockState(at).is(ModContent.suspiciousDirt)) {
+                patches.add(at.immutable());
+            }
+        }
+        return patches;
+    }
+
+    /** Brushes a block all the way, and returns what comes out. */
+    private static ItemStack dig(GameTestHelper helper, BlockPos pos, ServerPlayer player) {
+        return dig(helper.getLevel(), pos, player);
+    }
+
+    static ItemStack dig(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        BrushableBlockEntity patch = (BrushableBlockEntity) level.getBlockEntity(pos);
+        brush(level, pos, player, 1);
+        ItemStack find = patch.getItem().copy();
+        // The first of these strokes comes too early to count.
+        if (!brush(level, pos, player, 10)) {
+            throw new IllegalStateException("Ten strokes should be enough");
+        }
+        // Plants nearby may drop something as well.
+        for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.5))) {
+            if (drop.getItem().is(find.getItem()) && drop.getItem().getCount() == find.getCount()) {
+                drop.discard();
+                return find;
+            }
+        }
+        throw new IllegalStateException(find + " didn't come out");
+    }
+
+    private static boolean brush(ServerLevel level, BlockPos pos, ServerPlayer player, int strokes) {
+        BrushableBlockEntity patch = (BrushableBlockEntity) level.getBlockEntity(pos);
+        boolean done = false;
+        for (int i = 0; i < strokes; i++) {
+            done = patch.brush(level.getGameTime() + i * 10L, level, player, Direction.UP, new ItemStack(Items.BRUSH));
+        }
+        return done;
+    }
+
+    private static void breakBlock(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        level.getBlockState(pos).getBlock().playerWillDestroy(level, pos, level.getBlockState(pos), player);
+        level.removeBlock(pos, false);
+    }
+}

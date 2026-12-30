@@ -1,0 +1,31 @@
+{
+  "parent": "lost_expedition:root",
+  "display": {
+    "icon": {
+      "item": "lost_expedition:felt_wraps"
+    },
+    "title": {
+      "translate": "advancements.lost_expedition.relic.title"
+    },
+    "description": {
+      "translate": "advancements.lost_expedition.relic.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "lost_expedition:felt_wraps",
+              "lost_expedition:forged_signet",
+              "lost_expedition:pearl_charm"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

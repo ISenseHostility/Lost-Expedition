@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "item": "lost_expedition:torn_page"
+    },
+    "title": {
+      "translate": "advancements.lost_expedition.root.title"
+    },
+    "description": {
+      "translate": "advancements.lost_expedition.root.description"
+    },
+    "frame": "task",
+    "background": "minecraft:textures/block/coarse_dirt.png"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "lost_expedition:torn_page"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

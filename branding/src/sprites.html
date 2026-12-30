@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lost Expedition: sprite sheet</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; padding: 24px; width: 1600px; background: #1a2344; }
+</style>
+</head>
+<body>
+<div id="art"></div>
+<script>
+  // Every hand-made sprite at 6x, plus the mod icon: a quick way to review the art (not published).
+  const { S, spriteCanvas, icon, scaled, ready } = PX;
+  const art = document.getElementById('art');
+  const list = [
+    S.brush(), S.tent(), S.lantern(), S.cross(), S.compass(0.6), S.pack(), S.campfire(), S.star(), S.arrow(), S.next(),
+    S.question(), S.gear(15), S.puzzle(), S.bubble(), S.hammer(), S.scroll(),
+  ];
+  list.forEach((s) => art.appendChild(spriteCanvas(s, 6)));
+  art.appendChild(scaled(icon(), 6));
+  ready();
+</script>
+</body>
+</html>

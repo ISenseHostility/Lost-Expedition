@@ -1,0 +1,30 @@
+{
+  "values": [
+    "minecraft:wheat",
+    "minecraft:wheat_seeds",
+    "minecraft:beetroot_seeds",
+    "minecraft:wooden_hoe",
+    "minecraft:stick",
+    "minecraft:coal",
+    "minecraft:brick",
+    "minecraft:clay",
+    "minecraft:gunpowder",
+    "minecraft:string",
+    "minecraft:dead_bush",
+    "minecraft:flower_pot",
+    "minecraft:white_dye",
+    "minecraft:yellow_dye",
+    "minecraft:orange_dye",
+    "minecraft:blue_dye",
+    "minecraft:light_blue_dye",
+    "minecraft:oak_hanging_sign",
+    "minecraft:spruce_hanging_sign",
+    "minecraft:blue_stained_glass_pane",
+    "minecraft:light_blue_stained_glass_pane",
+    "minecraft:magenta_stained_glass_pane",
+    "minecraft:pink_stained_glass_pane",
+    "minecraft:purple_stained_glass_pane",
+    "minecraft:red_stained_glass_pane",
+    "minecraft:yellow_stained_glass_pane"
+  ]
+}

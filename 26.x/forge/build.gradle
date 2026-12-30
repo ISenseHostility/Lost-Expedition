@@ -1,0 +1,44 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.minecraftforge.gradle' version '7.0.42'
+}
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir("runs/${name}")
+            // Dev runs load the mod from class folders, which have no jar manifest to name the mixin config.
+            args '--mixin.config', "${mod_id}.mixins.json"
+        }
+        register('client')
+        register('server') {
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+// Forge wants each mod's classes and resources in one directory.
+sourceSets.each {
+    def dir = layout.buildDirectory.dir("sourcesSets/${it.name}")
+    it.output.resourcesDir = dir
+    it.java.destinationDirectory = dir
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+}
+
+// Forge reads mixin configs from the jar manifest; a [[mixins]] entry in mods.toml is ignored.
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+}
+
+publishMods {
+    file = tasks.named('jar').flatMap { it.archiveFile }
+}

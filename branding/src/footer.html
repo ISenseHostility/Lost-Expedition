@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lost Expedition: footer</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { width: 1600px; height: 208px; }
+  .center { position: absolute; left: 0; width: 1600px; top: 22px; text-align: center; }
+  .wordmark { font-size: 96px; --o: 6px; }
+  .sub {
+    position: absolute; left: 0; width: 1600px; top: 122px; text-align: center;
+    font: 500 28px/1 'Pixelify Sans', sans-serif; color: var(--paper-dim);
+    text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink);
+  }
+  .sub b { color: var(--amber); font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="art">
+  <div class="layer">
+    <div class="center"><div class="wordmark">
+      <span class="back">Happy digging</span>
+      <span class="front"><i class="paper">Happy</i> <i class="amber">digging</i></span>
+    </div></div>
+    <div class="sub">This time, somebody comes <b>back</b>.</div>
+  </div>
+</div>
+<script>
+  const { C, px, vGradient, glow, draw, S, frame, heights, clock, sway, flicker, sparks, eyes, show, spruce, forest, stars, ground } = PX;
+  const W = 200, H = 26, SCALE = 8;
+
+  show(W, H, SCALE, (c) => {
+    const top = heights(W, 5, 22, 1, 1, [[1, 60, 22], [150, 198, 22]]);
+    vGradient(c, 0, 0, W, 24, [C.n1, C.n2, C.n3, C.n5, C.n6]);
+    const inside = frame(c, W, H, 3, C.ink, null);
+    const inner = (x, y) => inside(x, y) && x > 0 && y > 0 && x < W - 1 && y < H - 1;
+    const air = (x, y) => inner(x, y) && y < top[x];
+    const text = (x, y) => x > 56 && x < 144 && y > 1 && y < 20;
+    stars(c, W, 14, 21, 50, (x, y) => inner(x, y) && !text(x, y));
+    forest(c, W, 23, 3, C.f0, 8, 3, 6, 0, air);
+    forest(c, W, 23, 18, C.f1, 12, 4, 11, 0.5 * sway(0.5), air);
+    [[4, 21], [195, 22], [150, 16]].forEach(([x, h]) => spruce(c, x, 23, h, C.f2, 0.7 * sway(0.5), null, air));
+
+    glow(c, 176, 17, 20 + 0.9 * flicker(), ['#26284a', '#3d2f48', '#5c3a42', '#7d4b3c'], air, 0.8);
+    eyes(c, 46, 16, 5);
+    eyes(c, 152, 15, 25);
+    ground(c, W, top, H - 1, 9, inner, (x) => Math.max(0, 1 - Math.abs(x - 176) / 18));
+    draw(c, S.campfire(), 168, 22 - 14);
+    sparks(c, [[175, 6, C.flameHot], [179, 3, C.flame], [171, 4, C.ember]], 9, 0, 2, inner);
+
+    // The last pit of the day.
+    const swing = Math.round(2.4 * Math.sin(2 * Math.PI * clock.at / 12));
+    for (let x = 14; x < 30; x++) { px(c, x, 22, x > 15 && x < 28 ? C.e0 : C.e4); px(c, x, 23, x > 17 && x < 26 ? C.e0 : C.e2); }
+    draw(c, S.brush(), 20 + swing, 5);
+    [[1, -1], [2, -1.6], [3, -1.1]].forEach(([vx, vy], i) => {
+      const t = (clock.at + i * 2) % 12, side = Math.floor((clock.at + i * 2) / 12) % 2 ? 1 : -1;
+      const x = Math.round(22 + side * (3 + vx * t * 0.5)), y = Math.round(21 + vy * t * 0.8 + 0.13 * t * t);
+      if (t > 0 && t < 11 && air(x, y)) px(c, x, y, i % 2 ? C.e6 : C.e4);
+    });
+
+    frame(c, W, H, 3, C.ink, null);
+  }, 48);
+</script>
+</body>
+</html>

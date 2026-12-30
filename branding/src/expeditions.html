@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lost Expedition: the four expeditions</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { width: 1600px; height: 464px; }
+  .card { position: absolute; width: 368px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .card b {
+    font: 52px/0.8 'Jersey 10', sans-serif; font-weight: normal; color: var(--amber); white-space: nowrap;
+    text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink),
+      4px 4px 0 var(--ink), -4px 4px 0 var(--ink), 0 8px 0 var(--ink);
+  }
+  .card span { font: 700 15px/1.3 'Silkscreen', monospace; letter-spacing: 1px; color: var(--teal-light); margin-top: 16px; }
+  .card p { font: 500 24px/1.25 'Pixelify Sans', sans-serif; color: var(--paper); margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="art"><div class="layer" id="labels"></div></div>
+<script>
+  const { C, px, rect, vGradient, glow, draw, outline, S, frame, textures, clock, sway, loop, during, flicker, glint, rng, dither, mix, show } = PX;
+  const SCALE = 8, W = 200, H = 58, CARD = 46, GAP = 2, X0 = 5, Y0 = 4, CH = 28;
+
+  textures(['item/felt_wraps', 'item/filed_key', 'item/forged_signet', 'item/pearl_charm']).then((tex) => {
+    /** A paper rim around the outside of a sprite, but not in its holes. */
+    const rimmed = (spr) => {
+      const w = spr.w + 2, h = spr.h + 2, at = (x, y) => (spr.data[y - 1] || [])[x - 1], outside = new Set(['0,0']), queue = [[0, 0]];
+      for (let next; (next = queue.pop());) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = next[0] + i, y = next[1] + j, key = x + ',' + y;
+        if (x >= 0 && y >= 0 && x < w && y < h && !at(x, y) && !outside.has(key)) { outside.add(key); queue.push([x, y]); }
+      }
+      return { w, h, data: Array.from({ length: h }, (_, y) => Array.from({ length: w }, (__, x) => at(x, y)
+        || (outside.has(x + ',' + y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => at(x + i, y + j)) ? C.paper : null))) };
+    };
+    /** The deep dark: deepslate walls, and sculk that shimmers. */
+    const ancientCity = (c, x0, y0, inside) => {
+      const rand = rng(5);
+      for (let y = y0; y < y0 + CH; y++) for (let x = x0; x < x0 + CARD; x++) {
+        const brick = (y - y0) % 5 === 4 || ((x - x0) + (Math.floor((y - y0) / 5) % 2) * 4) % 8 === 7;
+        if (inside(x, y)) px(c, x, y, brick ? '#0c0f18' : rand() < 0.15 ? '#1f2433' : '#171b28');
+      }
+      const crest = [3, 4, 5, 5, 4, 3, 2, 2, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 3, 3, 4, 5, 6, 6, 5, 4, 4, 3];
+      crest.forEach((high, i) => { for (let j = 0; j < high + 3; j++) {
+        const x = x0 + i, y = y0 + CH - 1 - j, spot = (i * 7 + j * 5) % 11 === 0;
+        if (inside(x, y)) px(c, x, y, spot ? mix('#0b5a63', '#4af0e0', 0.5 + 0.5 * Math.sin(2 * Math.PI * loop() + i)) : j === high + 2 ? '#0f3d49' : '#07202b');
+      } });
+      // Soul fire.
+      [8, 37].forEach((i, k) => {
+        const x = x0 + i, y = y0 + 9;
+        glow(c, x + 1, y + 1, 6 + 0.5 * flicker(), ['#123a4a', '#1c5a66'], inside);
+        rect(c, x, y + 1, 2, 2, '#4af0e0'); px(c, x + ((clock.at >> 2) + k) % 2, y, '#b9fff4'); rect(c, x, y + 3, 2, 3, '#4b3a2c');
+      });
+    };
+    /** Trial chambers: tuff bricks and copper, with a vault at the back. */
+    const trialChambers = (c, x0, y0, inside) => {
+      const rand = rng(8);
+      for (let y = y0; y < y0 + CH; y++) for (let x = x0; x < x0 + CARD; x++) {
+        const row = Math.floor((y - y0) / 6), brick = (y - y0) % 6 === 5 || ((x - x0) + (row % 2) * 5) % 10 === 9;
+        if (inside(x, y)) px(c, x, y, brick ? '#2b312f' : rand() < 0.2 ? '#515b56' : '#434c48');
+      }
+      [4, 38].forEach((i) => { for (let y = y0; y < y0 + CH; y++) for (let k = 0; k < 4; k++) {
+        const x = x0 + i + k; if (inside(x, y)) px(c, x, y, (y - y0) % 7 === 3 ? '#7c3a22' : k === 0 ? '#e08a5c' : k === 3 ? '#8f4527' : '#c0653d');
+      } });
+      const lit = 0.5 + 0.5 * Math.sin(2 * Math.PI * loop());
+      for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) {
+        const X = x0 + 16 + x, Y = y0 + 8 + y, rim = x === 0 || y === 0 || x === 13 || y === 13, bar = x === 4 || x === 9 || y === 4 || y === 9;
+        if (inside(X, Y)) px(c, X, Y, rim ? '#141a1e' : bar ? '#39444c' : mix('#a8501f', '#ffb545', dither(x, y, lit, 0.35, 0.8)));
+      }
+    };
+    /** A woodland mansion at night: one window is never dark for long. */
+    const mansion = (c, x0, y0, inside) => {
+      vGradient(c, x0 + 1, y0 + 1, CARD - 2, CH - 2, ['#10152c', '#1a2344', '#2f3f73']);
+      const rand = rng(3);
+      for (let i = 0; i < 9; i++) { const x = x0 + 2 + Math.floor(rand() * 42), y = y0 + 2 + Math.floor(rand() * 7); if (inside(x, y)) px(c, x, y, C.star); }
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (Math.hypot(x - 2, y - 2) < 2.5 && inside(x0 + 38 + x, y0 + 3 + y)) px(c, x0 + 38 + x, y0 + 3 + y, C.moon);
+      const block = (l, r, t) => { for (let y = t; y < CH - 1; y++) for (let x = l; x <= r; x++) if (inside(x0 + x, y0 + y)) px(c, x0 + x, y0 + y, (y - t) % 9 === 8 ? '#241812' : x === l || x === r || (x - l) % 7 === 0 ? '#1f1510' : '#5a4a3e'); };
+      const roof = (l, r, t, n) => { for (let j = 0; j < n; j++) for (let x = l - 2 + j; x <= r + 2 - j; x++) if (inside(x0 + x, y0 + t - 1 - j)) px(c, x0 + x, y0 + t - 1 - j, j === n - 1 ? '#4a3524' : '#33241a'); };
+      block(4, 41, 15); roof(4, 41, 15, 3); block(14, 31, 10); roof(14, 31, 10, 4);
+      [[7, 18], [35, 18], [16, 13], [28, 13]].forEach(([x, y], k) => {
+        const on = k === 1 || (clock.at + k * 7) % 48 < 30;
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) if (inside(x0 + x + i, y0 + y + j)) px(c, x0 + x + i, y0 + y + j, on ? (j === 0 ? C.flameHot : C.flame) : '#171019');
+      });
+    };
+    /** An ocean monument: prismarine in the deep, with bubbles. */
+    const monument = (c, x0, y0, inside) => {
+      vGradient(c, x0 + 1, y0 + 1, CARD - 2, CH - 2, ['#1c5a86', '#154770', '#0e3358', '#0a2542']);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 16; j++) { // light from above
+        const x = x0 + 5 + i * 11 + Math.floor(j * 0.6) + Math.round(1.2 * sway(1) * (i % 2 ? 1 : -1));
+        for (let k = 0; k < 3; k++) if (inside(x + k, y0 + 1 + j) && dither(x + k, y0 + j, 0.5 - j * 0.03, false, true)) px(c, x + k, y0 + 1 + j, '#2f78a4');
+      }
+      const step = (l, r, t) => { for (let y = t; y < CH - 1; y++) for (let x = l; x <= r; x++) if (inside(x0 + x, y0 + y)) px(c, x0 + x, y0 + y, y === t ? '#8fd0bd' : (x * 3 + y * 5) % 7 === 0 ? '#3b7f78' : (x + y) % 5 === 0 ? '#6fb3a4' : '#569a8d'); };
+      step(3, 42, 21); step(9, 36, 15); step(15, 30, 9);
+      [12, 21, 30].forEach((x) => { for (let y = 17; y < CH - 1; y++) for (let k = 0; k < 4; k++) if (inside(x0 + x + k, y0 + y)) px(c, x0 + x + k, y0 + y, y === 17 && (k === 0 || k === 3) ? '#569a8d' : '#0b2a3c'); });
+      [[6, 0], [39, 0.35], [34, 0.7], [11, 0.55]].forEach(([x, phase], i) => {
+        const y = Math.round(CH - 3 - loop(1, phase) * (CH - 5)), X = x0 + x + (clock.at + i * 5) % 12 < 6 ? x0 + x : x0 + x + 1;
+        if (inside(X, y0 + y)) px(c, X, y0 + y, '#c9f2ff');
+      });
+    };
+
+    const CARDS = [
+      { relic: 'item/felt_wraps', name: 'Felt Wraps', trip: 'Miners · Ancient City', text: 'Sculk can’t hear you<br>for 30 seconds', scene: ancientCity },
+      { relic: 'item/filed_key', name: 'Filed Key', trip: 'Locksmiths · Trial Chambers', text: 'Opens a vault<br>you already looted', scene: trialChambers },
+      { relic: 'item/forged_signet', name: 'Forged Signet', trip: 'Deserters · Woodland Mansion', text: 'Illagers take you<br>for one of them', scene: mansion },
+      { relic: 'item/pearl_charm', name: 'Pearl Charm', trip: 'Divers · Ocean Monument', text: 'No Mining Fatigue<br>for five minutes', scene: monument },
+    ];
+
+    show(W, H, SCALE, (c) => {
+      vGradient(c, 0, 0, W, H, [C.n4, C.n3, C.n3, C.n2]);
+      frame(c, W, H, 4, C.ink, null);
+      for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.n5); px(c, x, H - 2, C.n1); }
+      CARDS.forEach((card, i) => {
+        const x0 = X0 + i * (CARD + GAP);
+        const inside = (x, y) => x > x0 && x < x0 + CARD - 1 && y > Y0 && y < Y0 + CH - 1;
+        for (let y = Y0; y < Y0 + CH; y++) for (let x = x0; x < x0 + CARD; x++) {
+          const corner = (x === x0 || x === x0 + CARD - 1) && (y === Y0 || y === Y0 + CH - 1);
+          if (!corner) px(c, x, y, C.ink);
+        }
+        card.scene(c, x0, Y0, inside);
+        for (let x = x0 + 1; x < x0 + CARD - 1; x++) if ((x + Y0) % 2) px(c, x, Y0 + 1, C.n6);
+        // The relic floats in front, and shines in its turn.
+        const start = 0.05 + i * 0.22, spr = rimmed(outline(tex[card.relic]));
+        const lift = Math.round(0.9 * Math.sin(2 * Math.PI * (clock.at / 24)) * (i % 2 ? 1 : -1));
+        const y = Y0 + 4 + (clock.at === 0 ? 0 : lift);
+        draw(c, glint(spr, during(start, 0.18), '#ffffff', C.ink), x0 + Math.floor((CARD - spr.w) / 2), y);
+      });
+      frame(c, W, H, 4, C.ink, null);
+    }, 48);
+
+    const labels = document.getElementById('labels');
+    CARDS.forEach((card, i) => {
+      const x = (X0 + i * (CARD + GAP)) * SCALE;
+      labels.insertAdjacentHTML('beforeend', `<div class="card" style="left:${x}px;top:${(Y0 + CH) * SCALE + 26}px"><b>${card.name}</b><span>${card.trip}</span><p>${card.text}</p></div>`);
+    });
+  }).catch((e) => console.error(e.message));
+</script>
+</body>
+</html>

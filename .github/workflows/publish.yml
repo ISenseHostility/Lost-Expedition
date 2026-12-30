@@ -1,0 +1,171 @@
+name: Publish to CurseForge
+
+# Builds the mod for the LTS versions of Minecraft, runs its game tests, and uploads the jars to CurseForge.
+# It only runs by hand: Actions tab > Publish to CurseForge > Run workflow.
+#
+# Needs, in Settings > Secrets and variables > Actions:
+#   - the secret CURSEFORGE_TOKEN: an API token from https://authors.curseforge.com/#/settings/api-tokens
+#   - the variable CURSEFORGE_PROJECT_ID: the number on the project's CurseForge page
+#
+# The version is mod_version in each gradle.properties, and the release notes are its section of CHANGELOG.md.
+# CurseForge has no API for the project description: paste curseforge.html into its editor.
+
+on:
+  workflow_dispatch:
+    inputs:
+      minecraft:
+        description: Minecraft version to publish
+        type: choice
+        options: [all, '1.20.1', '1.21.1', '26.1', '26.2', '26.3', '26.4']
+        default: all
+      dry_run:
+        description: Dry run (build and test, but upload nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for the token and the project id
+        if: ${{ !inputs.dry_run }}
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          if [ -z "$CURSEFORGE_TOKEN" ]; then
+            echo "::error::Add your CurseForge API token as the repository secret CURSEFORGE_TOKEN, or start a dry run."
+            exit 1
+          fi
+          if [ -z "$CURSEFORGE_PROJECT_ID" ] && ! grep -q '^curseforge_project_id=[0-9]' 26.x/gradle.properties; then
+            echo "::error::Add the CurseForge project's number as the repository variable CURSEFORGE_PROJECT_ID, or start a dry run."
+            exit 1
+          fi
+
+      - name: Check that every version has the same number, and release notes
+        run: |
+          version=$(sed -n 's/^mod_version=//p' 26.x/gradle.properties | tr -d '[:space:]')
+          for line in 1.20.1 1.21.1; do
+            other=$(sed -n 's/^mod_version=//p' "$line/gradle.properties" | tr -d '[:space:]')
+            if [ "$other" != "$version" ]; then
+              echo "::error file=$line/gradle.properties::mod_version is $other here, but $version in 26.x/gradle.properties"
+              exit 1
+            fi
+          done
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::There is no section for $version"
+            exit 1
+          fi
+          echo "Publishing $version" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Minecraft ${{ matrix.minecraft }} LTS
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      # One version that fails doesn't stop the others. Run the workflow again for just that one.
+      fail-fast: false
+      matrix:
+        # dir: the Gradle build. The 26.x versions share one, so their tasks name the version (:fabric:26.4:build).
+        # java: the JDKs to install. Gradle runs on the last one listed.
+        include:
+          - minecraft: '1.20.1'
+            dir: '1.20.1'
+            java: "17\n21"
+            build: 'build'
+            test: ':fabric:runGametest'
+            publish: 'publishMods'
+            libs: '*/build/libs'
+          - minecraft: '1.21.1'
+            dir: '1.21.1'
+            java: '21'
+            build: 'build'
+            test: ':fabric:runGametest'
+            publish: 'publishMods'
+            libs: '*/build/libs'
+          - minecraft: '26.1'
+            dir: '26.x'
+            java: '25'
+            build: ':fabric:26.1:build :forge:26.1:build :neoforge:26.1:build'
+            test: ':fabric:26.1:runGametest'
+            publish: ':fabric:26.1:publishMods :forge:26.1:publishMods :neoforge:26.1:publishMods'
+            libs: '*/versions/26.1/build/libs'
+          - minecraft: '26.2'
+            dir: '26.x'
+            java: '25'
+            build: ':fabric:26.2:build :forge:26.2:build :neoforge:26.2:build'
+            test: ':fabric:26.2:runGametest'
+            publish: ':fabric:26.2:publishMods :forge:26.2:publishMods :neoforge:26.2:publishMods'
+            libs: '*/versions/26.2/build/libs'
+          - minecraft: '26.3'
+            dir: '26.x'
+            java: '25'
+            build: ':fabric:26.3:build :forge:26.3:build :neoforge:26.3:build'
+            test: ':fabric:26.3:runGametest'
+            publish: ':fabric:26.3:publishMods :forge:26.3:publishMods :neoforge:26.3:publishMods'
+            libs: '*/versions/26.3/build/libs'
+          - minecraft: '26.4'
+            dir: '26.x'
+            java: '25'
+            build: ':fabric:26.4:build :forge:26.4:build :neoforge:26.4:build'
+            test: ':fabric:26.4:runGametest'
+            publish: ':fabric:26.4:publishMods :forge:26.4:publishMods :neoforge:26.4:publishMods'
+            libs: '*/versions/26.4/build/libs'
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    env:
+      # A matrix job can't be left out by its version, so the steps of a version that isn't selected are skipped.
+      SELECTED: ${{ inputs.minecraft == 'all' || inputs.minecraft == matrix.minecraft }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.SELECTED == 'true'
+
+      - uses: gradle/actions/wrapper-validation@v4
+        if: env.SELECTED == 'true'
+
+      - uses: actions/setup-java@v4
+        if: env.SELECTED == 'true'
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.SELECTED == 'true'
+
+      - name: Build
+        if: env.SELECTED == 'true'
+        run: bash ./gradlew ${{ matrix.build }}
+
+      - name: Run the game tests
+        if: env.SELECTED == 'true'
+        timeout-minutes: 20
+        run: bash ./gradlew ${{ matrix.test }}
+
+      # Without a token, this step does everything except uploading.
+      - name: Publish to CurseForge
+        if: env.SELECTED == 'true'
+        env:
+          CURSEFORGE_TOKEN: ${{ !inputs.dry_run && secrets.CURSEFORGE_TOKEN || '' }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: bash ./gradlew ${{ matrix.publish }}
+
+      - uses: actions/upload-artifact@v4
+        if: env.SELECTED == 'true'
+        with:
+          name: lost_expedition-${{ matrix.minecraft }}
+          path: |
+            ${{ matrix.dir }}/${{ matrix.libs }}/*.jar
+            !${{ matrix.dir }}/${{ matrix.libs }}/*-sources.jar
+            !${{ matrix.dir }}/common/**/*.jar
+          if-no-files-found: error
