@@ -2,7 +2,9 @@
   "1.0.1": {
     "status": "publishing",
     "commit": "1cfa8129ec459c05cea9b793b249eb0f12f3f1e4",
-    "runs": [],
+    "runs": [
+      52945357224
+    ],
     "files": {}
   },
   "1.0.0": {
