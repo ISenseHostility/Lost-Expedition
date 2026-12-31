@@ -90,6 +90,8 @@ publishMods {
         modLoaders.add('neoforge')
     }
     dryRun = !curseforgeToken.isPresent()
+    // The plugin's own retries would send a file again after an error, even if it did arrive.
+    maxRetries = 1
 
     curseforge {
         accessToken = curseforgeToken

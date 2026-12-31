@@ -86,6 +86,8 @@ publishMods {
     displayName = "${mod_name} ${mod_version}${releaseLabel} (${loaderDisplay} ${minecraft_version})"
     modLoaders.add(project.name)
     dryRun = !curseforgeToken.isPresent()
+    // The plugin's own retries would send a file again after an error, even if it did arrive.
+    maxRetries = 1
 
     curseforge {
         accessToken = curseforgeToken
