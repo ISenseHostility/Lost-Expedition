@@ -142,6 +142,7 @@ These tags and tables can be changed as well:
 <img src="branding/headers/compatibility.gif" alt="Compatibility" width="100%">
 
 - **Existing worlds:** camps get their suspicious dirt when they generate, so look in chunks you haven't visited yet. Everything else works right away.
+- **Moving to a newer Minecraft:** journals, camps, Torn Pages and charges move along with your world, from 1.20.1 all the way to 26.x. Make a backup first, like for any update.
 - **World generation mods:** the mod's own camps generate in vanilla biomes. Add modded biomes to the biome tags above.
 - **Other mods' structures:** add a structure to the `camps` tag and it takes part, if there are dirt paths in its first piece.
 - **Other mods' brushing sites:** they can hold Relic Scraps too, as long as they use suspicious sand, suspicious gravel or blocks built on them.
@@ -191,6 +192,8 @@ cd Lost-Expedition/26.x
 
 **Tests:** `:fabric:runGametest` runs the game tests. `:fabric:runWorldCheck` generates a normal world, digs up six camps in it and follows them to their destinations. (It needs `eula=true` in the run folder's `eula.txt` the first time.)
 
+[`test/servertest.py`](test/servertest.py) tests the finished jars: on real servers for every version, with a real game that plays a whole trip, and with worlds that move to a newer version. Build the jars first, then see `python3 test/servertest.py --help`.
+
 **Assets and data:** textures, camps, stories and data files are generated for every version by [`tools/generate.py`](tools/generate.py). Edit the files in `tools/`, not the ones in `src/main/resources`, then run `python3 tools/generate.py`.
 
 | Path | What's in it |
@@ -199,6 +202,7 @@ cd Lost-Expedition/26.x
 | `<version>/fabric`, `forge`, `neoforge` | The entrypoint and metadata for each loader |
 | `<version>/buildSrc` | Shared Gradle conventions, including publishing |
 | [`tools/`](tools) | Generates textures, camps, stories and data |
+| [`test/`](test) | Tests the finished jars on real servers and in the real game |
 | [`branding/`](branding) | Logo, banners, diagrams, headers and badges, rendered from code |
 | [`curseforge.html`](curseforge.html) | The CurseForge description, to paste into its editor in source mode |
 
@@ -209,9 +213,9 @@ The [**Publish to CurseForge**](.github/workflows/publish.yml) workflow builds t
 1. Create the project on CurseForge. Its id is on the project page, under *About Project*.
 2. Create an API token on [CurseForge's token page](https://authors.curseforge.com/#/settings/api-tokens).
 3. In the repository's **Settings → Secrets and variables → Actions**, add the token as a **secret** named `CURSEFORGE_TOKEN`, and the project id as a **variable** named `CURSEFORGE_PROJECT_ID`.
-4. Start the workflow. Choose one Minecraft version or all of them, and turn on *dry run* to build everything without uploading.
+4. Start the workflow. Choose one Minecraft version or all of them, and one mod loader or all of them. Turn on *dry run* to build everything without uploading. The last step of every job lists the files it uploaded, with their CurseForge file IDs.
 
-The version number is `mod_version` in each `gradle.properties`, and the release notes are that version's section of [`CHANGELOG.md`](CHANGELOG.md).
+The version number is `mod_version` in each `gradle.properties`, and the release notes are that version's section of [`CHANGELOG.md`](CHANGELOG.md). [`releases.json`](releases.json) keeps track of what was uploaded.
 
 <a name="support"></a>
 <img src="branding/headers/support.gif" alt="Support" width="100%">
