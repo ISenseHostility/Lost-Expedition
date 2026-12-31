@@ -55,6 +55,15 @@ public final class DigSite {
         return this.story;
     }
 
+    /** The same camp with what was dug up before, when {@code earlier} was saved, gone as well. */
+    public DigSite after(DigSite earlier) {
+        List<Find> taken = new ArrayList<>(FINDS);
+        this.buried.forEach(taken::remove);
+        List<Find> left = new ArrayList<>(earlier.buried);
+        taken.forEach(left::remove);
+        return new DigSite(this.camp, earlier.expedition, earlier.story, Math.min(PATCHES, earlier.patchesUsed + this.patchesUsed), left);
+    }
+
     /** Takes the next find out of the ground. */
     public Find dig() {
         if (this.patchesUsed >= PATCHES) {

@@ -140,7 +140,7 @@ public final class DigSites {
         BrushableBlockEntityAccessor data = (BrushableBlockEntityAccessor) patch;
         long seed = data.lost_expedition$getLootTableSeed();
         ItemStack item = patch.getItem();
-        TornPage page = item.get(ModContent.TORN_PAGE_CONTENT);
+        TornPage page = TornPage.of(item);
         if (CAMP_SUPPLIES.equals(data.lost_expedition$getLootTable())) {
             site(level, pos, seed).loseUntouchedPatch();
         } else if (page != null) {

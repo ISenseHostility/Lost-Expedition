@@ -133,7 +133,7 @@ def advancements(pack, relics):
     advancement('every_expedition', 'relic_scrap', by_code, parent='whole_story', frame='goal')
 
 
-def loot(pack, with_barrel):
+def loot(pack):
     def count(low, high):
         number = high if low == high else {'type': 'minecraft:uniform', 'min': low, 'max': high}
         if pack.version >= (26, 3):
@@ -147,21 +147,22 @@ def loot(pack, with_barrel):
         'type': 'minecraft:archaeology',
         'pools': [{'rolls': 1, 'entries': [entry(*item) for item in CAMP_SUPPLIES]}],
     })
-    if with_barrel:
-        rolls = {'type': 'minecraft:uniform', 'min': 2, 'max': 3}
-        pack.data('loot_table', 'chests/camp_barrel', {
-            'type': 'minecraft:chest',
-            'pools': [
-                # The camp is no use without a brush, so every camp has one.
-                {'rolls': 1, 'entries': [entry('brush', 1, 1, 1)]},
-                {'rolls': rolls, 'entries': [entry(*item) for item in BARREL_FOOD]},
-                {'rolls': rolls, 'entries': [entry(*item) for item in BARREL_GEAR]},
-            ],
-        })
+    rolls = {'type': 'minecraft:uniform', 'min': 2, 'max': 3}
+    pack.data('loot_table', 'chests/camp_barrel', {
+        'type': 'minecraft:chest',
+        'pools': [
+            # The camp is no use without a brush, so every camp has one.
+            {'rolls': 1, 'entries': [entry('brush', 1, 1, 1)]},
+            {'rolls': rolls, 'entries': [entry(*item) for item in BARREL_FOOD]},
+            {'rolls': rolls, 'entries': [entry(*item) for item in BARREL_GEAR]},
+        ],
+    })
 
 
-def own_camps(pack):
-    pack.tag('worldgen/structure', 'camps', [f'{MOD}:camp_{wood}' for wood in camps.KITS])
+def own_camps(pack, generate=True):
+    """The camps made for this mod. Without `generate` there are no new ones, but the game still knows those in older worlds."""
+    own = [f'{MOD}:camp_{wood}' for wood in camps.KITS]
+    pack.tag('worldgen/structure', 'camps', own if generate else ['#minecraft:abandoned_camp'] + own)
     folder = pack.folder / 'data' / MOD / ('structures' if pack.plural else 'structure') / 'camp'
     pools = {}
     for wood, layout, camp in camps.all_camps():
@@ -193,6 +194,8 @@ def own_camps(pack):
             'max_distance_from_center': 80,
             'use_expansion_hack': False,
         })
+    if not generate:
+        return
     pack.data('worldgen/structure_set', 'camps', {
         'structures': [{'structure': f'{MOD}:camp_{wood}', 'weight': 1} for wood in camps.KITS],
         'placement': {'type': 'minecraft:random_spread', 'salt': 1470258369, 'spacing': 32, 'separation': 10},
@@ -216,19 +219,15 @@ def main():
 
     for folder, version, expeditions in (('1.20.1', (1, 20, 1), without_trials), ('1.21.1', (1, 21, 1), every)):
         pack = everything(f'{folder}/common/src/main/resources', version, expeditions)
-        loot(pack, with_barrel=True)
+        loot(pack)
         own_camps(pack)
 
     everything('26.x/common/src/main/resources', (26, 1), every)
     for name, version in (('26.1', (26, 1)), ('26.2', (26, 2)), ('26.3', (26, 3)), ('26.4', (26, 4))):
         pack = Pack(f'26.x/common/versions/{name}/src/main/resources', version)
         shutil.rmtree(pack.folder, ignore_errors=True)
-        has_vanilla_camps = version >= (26, 3)
-        loot(pack, with_barrel=not has_vanilla_camps)
-        if has_vanilla_camps:
-            pack.tag('worldgen/structure', 'camps', ['#minecraft:abandoned_camp'])
-        else:
-            own_camps(pack)
+        loot(pack)
+        own_camps(pack, generate=version < (26, 3))  # 26.3 has its own
 
 
 if __name__ == '__main__':

@@ -2,6 +2,8 @@ package isensehostility.lost_expedition.item;
 
 import isensehostility.lost_expedition.registry.ModContent;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -14,6 +16,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.TooltipDisplay;
 
 import java.util.function.Consumer;
@@ -28,7 +31,18 @@ public abstract class RelicItem extends Item {
     }
 
     public static int charges(ItemStack relic) {
-        return Math.min(MAX_CHARGES, relic.getOrDefault(ModContent.CHARGES, MAX_CHARGES));
+        Integer charges = relic.get(ModContent.CHARGES);
+        return Math.min(MAX_CHARGES, charges != null ? charges : oldCharges(relic));
+    }
+
+    /** 1.20.1 had no components. The game keeps what it doesn't know from an old item in its custom data. */
+    private static int oldCharges(ItemStack relic) {
+        CustomData old = relic.get(DataComponents.CUSTOM_DATA);
+        if (old == null) {
+            return MAX_CHARGES;
+        }
+        CompoundTag tag = old.copyTag();
+        return Math.max(0, tag.getIntOr("Charges", MAX_CHARGES));
     }
 
     public static void setCharges(ItemStack relic, int charges) {

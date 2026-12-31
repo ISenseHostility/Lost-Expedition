@@ -44,7 +44,7 @@ public final class Journals {
         ExpeditionData data = ExpeditionData.of(player.level().getServer());
         List<JournalEntry> journal = data.journal(player.getUUID());
         int index = 0;
-        while (index < journal.size() && !journal.get(index).camp().equals(page.camp())) {
+        while (index < journal.size() && !journal.get(index).sameStory(page.camp(), page.expedition(), page.story())) {
             index++;
         }
         if (index == journal.size()) {
@@ -62,14 +62,18 @@ public final class Journals {
         }
         journal.set(index, entry);
         data.setDirty();
-        if (entry.complete()) {
+        awardStories(player, journal);
+        return true;
+    }
+
+    private static void awardStories(ServerPlayer player, List<JournalEntry> journal) {
+        Set<Identifier> known = journal.stream().filter(JournalEntry::complete).map(JournalEntry::expedition).collect(Collectors.toSet());
+        if (!known.isEmpty()) {
             award(player, "whole_story");
-            Set<Identifier> known = journal.stream().filter(JournalEntry::complete).map(JournalEntry::expedition).collect(Collectors.toSet());
             if (known.containsAll(Expeditions.all(player.level().getServer()).keySet())) {
                 award(player, "every_expedition");
             }
         }
-        return true;
     }
 
     /** The third page says where they were headed. If that can be found from here, there's a map to it. */
@@ -80,7 +84,7 @@ public final class Journals {
                 : level.findNearestMapStructure(expedition.destination(), entry.camp().pos(), SEARCH_RADIUS, false);
         if (destination == null) {
             player.sendOverlayMessage(Component.translatable("message.lost_expedition.trail_cold"));
-            return entry;
+            return entry.headedFor(null);
         }
         give(player, map(level, destination, entry.expedition()));
         player.sendOverlayMessage(Component.translatable("message.lost_expedition.headed_for", Expedition.destinationName(entry.expedition())));
@@ -120,7 +124,16 @@ public final class Journals {
 
     /** The player's journal as a book. */
     public static WrittenBookContent book(ServerPlayer player) {
-        List<JournalEntry> journal = ExpeditionData.of(player.level().getServer()).journal(player.getUUID());
+        ExpeditionData data = ExpeditionData.of(player.level().getServer());
+        List<JournalEntry> journal = data.journal(player.getUUID());
+        // An old journal can complete a story while the player isn't there to get the map.
+        for (int i = 0; i < journal.size(); i++) {
+            if (journal.get(i).mapDue()) {
+                journal.set(i, finish(player, journal.get(i)));
+                data.setDirty();
+            }
+        }
+        awardStories(player, journal);
         List<Component> pages = pages(journal);
         return new WrittenBookContent(Filterable.passThrough(""), "", 0, pages.stream().map(Filterable::passThrough).toList(), true);
     }

@@ -1,6 +1,8 @@
 package isensehostility.lost_expedition.gametest;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import io.netty.channel.embedded.EmbeddedChannel;
 import isensehostility.lost_expedition.LostExpedition;
@@ -17,6 +19,7 @@ import isensehostility.lost_expedition.mixin.BrushableBlockEntityAccessor;
 import isensehostility.lost_expedition.registry.ModContent;
 import isensehostility.lost_expedition.registry.ModTags;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.SharedConstants;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,6 +30,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
@@ -35,11 +41,14 @@ import net.minecraft.server.commands.PlaceCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -261,6 +270,35 @@ public class DigGameTests implements FabricGameTest {
         }
         helper.assertTrue(hasAdvancement(player, "every_expedition"), "No advancement for all expeditions");
         helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void itemsFrom1201KeepTheirPageAndCharges(GameTestHelper helper) {
+        ItemStack page = from1201(helper, "{id:\"lost_expedition:torn_page\",Count:1b,tag:{Page:{camp:{dimension:\"minecraft:overworld\",pos:[I;40,60,-8]},expedition:\"lost_expedition:divers\",story:2,page:1}}}");
+        TornPage expected = new TornPage(GlobalPos.of(Level.OVERWORLD, new BlockPos(40, 60, -8)), LostExpedition.id("divers"), 2, 1);
+        helper.assertTrue(expected.equals(TornPage.of(page)), "The page should still be " + expected + ", got " + TornPage.of(page));
+        ServerPlayer player = player(helper);
+        use(player, page);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "Reading an old page should use it up");
+
+        ItemStack charm = from1201(helper, "{id:\"lost_expedition:pearl_charm\",Count:1b,tag:{Charges:1}}");
+        helper.assertTrue(RelicItem.charges(charm) == 1, "The relic had 1 charge, and now " + RelicItem.charges(charm));
+        use(player, charm);
+        helper.assertTrue(RelicItem.charges(charm) == 0, "Using it should cost the last charge");
+        ItemStack fresh = from1201(helper, "{id:\"lost_expedition:pearl_charm\",Count:1b}");
+        helper.assertTrue(RelicItem.charges(fresh) == RelicItem.MAX_CHARGES, "An unused relic should be full");
+        helper.succeed();
+    }
+
+    /** An item as Minecraft 1.20.1 saved it, brought up to date the way the game does it. */
+    private static ItemStack from1201(GameTestHelper helper, String item) {
+        try {
+            var updated = DataFixers.getDataFixer().update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, (Tag) TagParser.parseTag(item)), 3465,
+                    SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+            return ItemStack.CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), updated.getValue()).getOrThrow();
+        } catch (CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @GameTest(template = EMPTY_STRUCTURE)

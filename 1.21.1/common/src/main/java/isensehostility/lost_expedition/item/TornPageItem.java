@@ -28,7 +28,7 @@ public class TornPageItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        TornPage page = stack.get(ModContent.TORN_PAGE_CONTENT);
+        TornPage page = TornPage.of(stack);
         if (page == null) {
             return InteractionResultHolder.pass(player.getItemInHand(hand));
         }
@@ -49,7 +49,7 @@ public class TornPageItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        TornPage page = stack.get(ModContent.TORN_PAGE_CONTENT);
+        TornPage page = TornPage.of(stack);
         if (page != null) {
             lines.add(Component.translatable("item.lost_expedition.torn_page.page", Expedition.name(page.expedition()), page.page() + 1, TornPage.PAGES).withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("item.lost_expedition.torn_page.hint").withStyle(ChatFormatting.DARK_GRAY));
