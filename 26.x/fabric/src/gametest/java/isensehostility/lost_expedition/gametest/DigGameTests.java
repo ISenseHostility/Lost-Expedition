@@ -89,7 +89,7 @@ public class DigGameTests {
     @GameTest
     public void expeditionsAreComplete(GameTestHelper helper) {
         var expeditions = Expeditions.all(helper.getLevel().getServer());
-        helper.assertTrue(expeditions.size() == 4, "Expected 4 expeditions, got " + expeditions.keySet());
+        helper.assertTrue(expeditions.size() == 5, "Expected 5 expeditions, got " + expeditions.keySet());
         var structures = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
         expeditions.forEach((id, expedition) -> {
             helper.assertTrue(expedition.relic() instanceof RelicItem, id + " has no relic");
@@ -189,6 +189,44 @@ public class DigGameTests {
         List<ItemStack> left = new ArrayList<>();
         others.forEach(pos -> left.add(dig(helper, pos, player)));
         assertFinds(helper, left, 0);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void explosionsOnlyCostSupplies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int blownUp = 0;
+        for (int i = 0; i < 20 && blownUp < 3; i++) {
+            List<BlockPos> patches = placeCamp(helper);
+            BlockPos target = patches.get(0);
+            level.explode(null, target.getX() + 0.5, target.getY() + 1.2, target.getZ() + 0.5, 1, Level.ExplosionInteraction.TNT);
+            patches.removeIf(pos -> !level.getBlockState(pos).is(ModContent.suspiciousDirt));
+            // With less than four patches left, there's no room for everything.
+            if (patches.size() == DigSite.PATCHES || patches.size() < 4) {
+                continue;
+            }
+            ServerPlayer player = player(helper);
+            List<ItemStack> finds = new ArrayList<>();
+            patches.forEach(pos -> finds.add(dig(helper, pos, player)));
+            assertFinds(helper, finds, patches.size() - 4);
+            blownUp++;
+        }
+        helper.assertTrue(blownUp == 3, "Expected to blow up patches at 3 camps, got " + blownUp);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aBuildingOnTheCampOnlyCostsSupplies(GameTestHelper helper) {
+        for (int i = 0; i < 4; i++) {
+            ServerPlayer player = player(helper);
+            List<BlockPos> patches = placeCamp(helper);
+            // A village that generates after the camp replaces blocks like this.
+            helper.getLevel().setBlockAndUpdate(patches.remove(0), Blocks.STONE.defaultBlockState());
+            helper.getLevel().setBlockAndUpdate(patches.remove(0), Blocks.STONE.defaultBlockState());
+            List<ItemStack> finds = new ArrayList<>();
+            patches.forEach(pos -> finds.add(dig(helper, pos, player)));
+            assertFinds(helper, finds, 0);
+        }
         helper.succeed();
     }
 
@@ -325,10 +363,10 @@ public class DigGameTests {
         now.journal(reader).add(JournalEntry.of(shared).with(2));
         // Three finds are gone from the old camp, and one more since: the first page, which came out twice.
         DigSite before = old.site(shared.camp(), camp -> new DigSite(camp, shared.expedition(), 0));
-        before.dig();
-        before.dig();
-        before.dig();
-        now.site(shared.camp(), camp -> new DigSite(camp, shared.expedition(), 0)).dig();
+        before.dig(DigSite.PATCHES);
+        before.dig(DigSite.PATCHES);
+        before.dig(DigSite.PATCHES);
+        now.site(shared.camp(), camp -> new DigSite(camp, shared.expedition(), 0)).dig(DigSite.PATCHES);
 
         try {
             Path file = Files.createTempFile("lost_expedition", ".dat");
@@ -352,7 +390,7 @@ public class DigGameTests {
         helper.assertTrue(journal.get(1).pageCount() == 1 && journal.get(2).camp().equals(recent.camp()), "The camps should be in order, got " + journal);
         helper.assertTrue(now.journal(other).size() == 1 && now.journal(other).get(0).has(2), "The other player's journal is missing");
         DigSite site = now.site(shared.camp(), camp -> new DigSite(camp, shared.expedition(), 0));
-        helper.assertTrue(site.dig() == Find.PAGE_3 && site.dig() == Find.RELIC, "Only the last page and the relic should be left");
+        helper.assertTrue(site.dig(DigSite.PATCHES) == Find.PAGE_3 && site.dig(DigSite.PATCHES) == Find.RELIC, "Only the last page and the relic should be left");
 
         // Opening the journal finishes the story that came together: once.
         ServerPlayer player = player(helper);

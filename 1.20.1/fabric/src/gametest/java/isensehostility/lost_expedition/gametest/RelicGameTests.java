@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
@@ -19,8 +20,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SculkSensorBlock;
 import net.minecraft.world.level.block.SculkShriekerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.level.gameevent.GameEvent;
+
+import java.util.List;
 
 /** What the relics do, and what they cost. */
 public class RelicGameTests implements FabricGameTest {
@@ -122,6 +126,38 @@ public class RelicGameTests implements FabricGameTest {
         player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 6000, 2));
         helper.assertTrue(player.hasEffect(MobEffects.DIG_SLOWDOWN), "Fatigue should work again once the charm wears off");
         helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+    public void reedSandalsDontSetOffTraps(GameTestHelper helper) {
+        ServerPlayer player = DigGameTests.player(helper);
+        BlockPos plate = CENTER;
+        BlockPos wire = CENTER.east(2);
+        helper.setBlock(plate, Blocks.STONE_PRESSURE_PLATE);
+        helper.setBlock(wire, Blocks.TRIPWIRE);
+        DigGameTests.use(player, new ItemStack(ModContent.reedSandals));
+        helper.assertTrue(player.hasEffect(ModContent.LIGHT_FOOTED) && RelicItem.charges(player.getMainHandItem()) == 2, "The sandals should work, and cost a charge");
+        // Someone heavy on both, with the same effect.
+        List<Mob> mobs = List.of(walker(helper, plate), walker(helper, wire));
+        mobs.forEach(mob -> mob.addEffect(new MobEffectInstance(ModContent.LIGHT_FOOTED, 1000)));
+        helper.runAfterDelay(30, () -> {
+            helper.assertBlockProperty(plate, BlockStateProperties.POWERED, false);
+            helper.assertBlockProperty(wire, BlockStateProperties.POWERED, false);
+            mobs.forEach(Mob::removeAllEffects);
+        });
+        // Once it wears off, whoever is still on there sets it off.
+        helper.runAfterDelay(50, () -> {
+            helper.assertBlockProperty(plate, BlockStateProperties.POWERED, true);
+            helper.assertBlockProperty(wire, BlockStateProperties.POWERED, true);
+            helper.succeed();
+        });
+    }
+
+    /** A pig that stays where it is. */
+    @SuppressWarnings("unchecked")
+    private static Mob walker(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos.below(), Blocks.STONE);
+        return helper.spawnWithNoFreeWill((EntityType<? extends Mob>) BuiltInRegistries.ENTITY_TYPE.get(new ResourceLocation("pig")), pos);
     }
 
     @GameTest(template = EMPTY_STRUCTURE)

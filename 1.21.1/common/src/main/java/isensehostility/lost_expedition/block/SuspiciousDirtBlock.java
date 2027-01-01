@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BrushableBlock;
@@ -35,5 +36,14 @@ public class SuspiciousDirtBlock extends BrushableBlock {
             DigSites.patchBroken(serverLevel, pos, patch);
         }
         return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    /** Explosions and pistons come here while the patch is still there. After a player broke it, it's gone by now. */
+    @Override
+    protected void spawnAfterBreak(BlockState state, ServerLevel level, BlockPos pos, ItemStack tool, boolean dropExperience) {
+        super.spawnAfterBreak(state, level, pos, tool, dropExperience);
+        if (level.getBlockEntity(pos) instanceof BrushableBlockEntity patch) {
+            DigSites.patchBroken(level, pos, patch);
+        }
     }
 }

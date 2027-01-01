@@ -54,6 +54,8 @@ public final class ModContent {
     public static final MobEffect DISGUISED = new RelicEffect(0x7a7f86);
     /** Mining Fatigue has no hold on you. */
     public static final MobEffect CLEAR_HEADED = new RelicEffect(0xbfe3df);
+    /** Pressure plates and tripwires can't feel you. */
+    public static final MobEffect LIGHT_FOOTED = new RelicEffect(0xc9b458);
 
     public static Block suspiciousDirt;
     public static Item suspiciousDirtItem;
@@ -64,6 +66,7 @@ public final class ModContent {
     public static Item filedKey;
     public static Item forgedSignet;
     public static Item pearlCharm;
+    public static Item reedSandals;
 
     private ModContent() {
     }
@@ -105,6 +108,7 @@ public final class ModContent {
             filedKey = item(sink, "filed_key", p -> new FiledKeyItem(relic(p)));
             forgedSignet = item(sink, "forged_signet", p -> new EffectRelicItem(relic(p), DISGUISED, 60));
             pearlCharm = item(sink, "pearl_charm", p -> new EffectRelicItem(relic(p), CLEAR_HEADED, 300));
+            reedSandals = item(sink, "reed_sandals", p -> new EffectRelicItem(relic(p), LIGHT_FOOTED, 30));
         } else if (registry.equals(Registries.DATA_COMPONENT_TYPE)) {
             sink.accept(LostExpedition.id("charges"), CHARGES);
             sink.accept(LostExpedition.id("torn_page"), TORN_PAGE_CONTENT);
@@ -112,6 +116,7 @@ public final class ModContent {
             sink.accept(LostExpedition.id("muffled"), MUFFLED);
             sink.accept(LostExpedition.id("disguised"), DISGUISED);
             sink.accept(LostExpedition.id("clear_headed"), CLEAR_HEADED);
+            sink.accept(LostExpedition.id("light_footed"), LIGHT_FOOTED);
         } else if (registry.equals(Registries.CREATIVE_MODE_TAB)) {
             sink.accept(LostExpedition.id("lost_expedition"), tabBuilder.get()
                     .title(Component.translatable("itemGroup.lost_expedition"))
@@ -121,7 +126,7 @@ public final class ModContent {
     }
 
     public static List<Item> creativeItems() {
-        return List.of(fieldJournal, relicScrap, feltWraps, filedKey, forgedSignet, pearlCharm, suspiciousDirtItem);
+        return List.of(fieldJournal, relicScrap, feltWraps, filedKey, forgedSignet, pearlCharm, reedSandals, suspiciousDirtItem);
     }
 
     public static Holder<MobEffect> holder(MobEffect effect) {

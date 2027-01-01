@@ -17,4 +17,12 @@ public abstract class EntityMixin {
             cir.setReturnValue(true);
         }
     }
+
+    // Reed Sandals: pressure plates and tripwires ask this about everything that's on them.
+    @Inject(method = "isIgnoringBlockTriggers", at = @At("HEAD"), cancellable = true)
+    private void lost_expedition$treadLightly(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof LivingEntity living && living.hasEffect(ModContent.holder(ModContent.LIGHT_FOOTED))) {
+            cir.setReturnValue(true);
+        }
+    }
 }

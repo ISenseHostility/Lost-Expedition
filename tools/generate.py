@@ -17,7 +17,7 @@ import textures
 ROOT = Path(__file__).resolve().parent.parent
 MOD = 'lost_expedition'
 
-RELICS = ['felt_wraps', 'filed_key', 'forged_signet', 'pearl_charm']
+RELICS = ['felt_wraps', 'filed_key', 'forged_signet', 'pearl_charm', 'reed_sandals']
 ITEMS = ['torn_page', 'field_journal', 'relic_scrap']
 
 # item, weight, min, max

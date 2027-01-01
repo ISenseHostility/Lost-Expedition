@@ -81,7 +81,7 @@ public class DigGameTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void expeditionsAreComplete(GameTestHelper helper) {
         var expeditions = Expeditions.all(helper.getLevel().getServer());
-        helper.assertTrue(expeditions.size() == 4, "Expected 4 expeditions, got " + expeditions.keySet());
+        helper.assertTrue(expeditions.size() == 5, "Expected 5 expeditions, got " + expeditions.keySet());
         var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
         expeditions.forEach((id, expedition) -> {
             helper.assertTrue(expedition.relic() instanceof RelicItem, id + " has no relic");
@@ -181,6 +181,44 @@ public class DigGameTests implements FabricGameTest {
         List<ItemStack> left = new ArrayList<>();
         others.forEach(pos -> left.add(dig(helper, pos, player)));
         assertFinds(helper, left, 0);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void explosionsOnlyCostSupplies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int blownUp = 0;
+        for (int i = 0; i < 20 && blownUp < 3; i++) {
+            List<BlockPos> patches = placeCamp(helper);
+            BlockPos target = patches.get(0);
+            level.explode(null, target.getX() + 0.5, target.getY() + 1.2, target.getZ() + 0.5, 1, Level.ExplosionInteraction.TNT);
+            patches.removeIf(pos -> !level.getBlockState(pos).is(ModContent.suspiciousDirt));
+            // With less than four patches left, there's no room for everything.
+            if (patches.size() == DigSite.PATCHES || patches.size() < 4) {
+                continue;
+            }
+            ServerPlayer player = player(helper);
+            List<ItemStack> finds = new ArrayList<>();
+            patches.forEach(pos -> finds.add(dig(helper, pos, player)));
+            assertFinds(helper, finds, patches.size() - 4);
+            blownUp++;
+        }
+        helper.assertTrue(blownUp == 3, "Expected to blow up patches at 3 camps, got " + blownUp);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void aBuildingOnTheCampOnlyCostsSupplies(GameTestHelper helper) {
+        for (int i = 0; i < 4; i++) {
+            ServerPlayer player = player(helper);
+            List<BlockPos> patches = placeCamp(helper);
+            // A village that generates after the camp replaces blocks like this.
+            helper.getLevel().setBlockAndUpdate(patches.remove(0), Blocks.STONE.defaultBlockState());
+            helper.getLevel().setBlockAndUpdate(patches.remove(0), Blocks.STONE.defaultBlockState());
+            List<ItemStack> finds = new ArrayList<>();
+            patches.forEach(pos -> finds.add(dig(helper, pos, player)));
+            assertFinds(helper, finds, 0);
+        }
         helper.succeed();
     }
 

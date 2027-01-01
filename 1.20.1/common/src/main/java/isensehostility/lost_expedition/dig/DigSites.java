@@ -23,8 +23,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -53,6 +55,8 @@ public final class DigSites {
     private static final float SCRAP_CHANCE = 0.4F;
     /** What a camp has when its relic is one the player already carries: enough to recharge it. */
     private static final int SCRAPS_FOR_KNOWN_RELIC = 3;
+    /** How many chunks apart the patches of one camp can be. */
+    private static final int CAMP_REACH = 3;
 
     private DigSites() {
     }
@@ -114,7 +118,7 @@ public final class DigSites {
             return found;
         }
         DigSite site = site(level, pos, seed);
-        Find find = site.dig();
+        Find find = site.dig(seed != 0 ? 1 + otherPatches(level, pos, seed) : DigSite.PATCHES);
         ExpeditionData.of(level.getServer()).setDirty();
         if (find == Find.SUPPLY) {
             return found;
@@ -129,7 +133,32 @@ public final class DigSites {
         return new TornPage(site.camp(), site.expedition(), site.story(), find.page()).write(new ItemStack(ModContent.tornPage));
     }
 
-    /** A player dug up a patch the rough way. Whatever a camp can't do without moves to the patches that are left. */
+    /**
+     * How many patches nobody has touched yet are left around {@code pos}. That can be less than expected, as
+     * a village can generate right through a camp. Without all chunks loaded the supplies may just come last.
+     */
+    private static int otherPatches(ServerLevel level, BlockPos pos, long seed) {
+        int patches = 0;
+        int chunkX = SectionPos.blockToSectionCoord(pos.getX());
+        int chunkZ = SectionPos.blockToSectionCoord(pos.getZ());
+        for (int x = chunkX - CAMP_REACH; x <= chunkX + CAMP_REACH; x++) {
+            for (int z = chunkZ - CAMP_REACH; z <= chunkZ + CAMP_REACH; z++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+                    if (blockEntity instanceof BrushableBlockEntityAccessor patch && !blockEntity.getBlockPos().equals(pos)
+                            && CAMP_SUPPLIES.equals(patch.lost_expedition$getLootTable()) && patch.lost_expedition$getLootTableSeed() == seed) {
+                        patches++;
+                    }
+                }
+            }
+        }
+        return patches;
+    }
+
+    /** A patch was dug up or blown up the rough way. Whatever a camp can't do without moves to the patches that are left. */
     public static void patchBroken(ServerLevel level, BlockPos pos, BrushableBlockEntity patch) {
         if (Expeditions.all(level.getServer()).isEmpty()) {
             return;

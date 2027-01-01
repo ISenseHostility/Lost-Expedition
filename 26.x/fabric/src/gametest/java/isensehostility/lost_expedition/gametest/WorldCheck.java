@@ -14,10 +14,12 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.StructureTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.MapDecorations;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +53,9 @@ public class WorldCheck implements ModInitializer {
             BlockPos camp = level.findNearestMapStructure(ModTags.CAMPS, new BlockPos(i * 3000, 64, i % 2 * 3000), 100, false);
             require(camp != null, "There are no camps");
             List<BlockPos> patches = patches(level, camp);
-            require(patches.size() == DigSite.PATCHES, "The camp at " + camp + " has " + patches.size() + " patches");
+            // A village can be built right through a camp. What matters is still in there, if there are four patches left.
+            boolean village = patches.size() >= 4 && hasVillage(level, patches.get(0));
+            require(patches.size() == DigSite.PATCHES || village, "The camp at " + camp + " has " + patches.size() + " patches");
             player.getInventory().clearContent();
             List<ItemStack> pages = new ArrayList<>();
             List<ItemStack> finds = new ArrayList<>();
@@ -110,6 +114,17 @@ public class WorldCheck implements ModInitializer {
             }
         }
         return patches;
+    }
+
+    private static boolean hasVillage(ServerLevel level, BlockPos patch) {
+        for (BlockPos pos : BlockPos.betweenClosed(patch.offset(-13, 0, -13), patch.offset(13, 0, 13))) {
+            // Without a village this is null on 26.4, and one without pieces before that.
+            StructureStart village = level.structureManager().getStructureWithPieceAt(pos, StructureTags.VILLAGE);
+            if (village != null && !village.getPieces().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void require(boolean condition, String message) {

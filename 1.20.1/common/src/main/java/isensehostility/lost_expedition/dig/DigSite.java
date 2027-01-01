@@ -55,17 +55,21 @@ public final class DigSite {
         return this.story;
     }
 
-    /** Takes the next find out of the ground. */
-    public Find dig() {
+    /**
+     * Takes the next find out of the ground.
+     *
+     * @param patchesInGround how many patches are really there, with the one that's being brushed
+     */
+    public Find dig(int patchesInGround) {
         if (this.patchesUsed >= PATCHES) {
             // More patches than a camp has, so the camp generated again. It has everything again, too.
             this.patchesUsed = 0;
             this.buried.clear();
             this.buried.addAll(FINDS);
         }
-        int patchesLeft = PATCHES - this.patchesUsed++;
+        int patchesLeft = Math.min(PATCHES - this.patchesUsed++, patchesInGround);
         long mustFind = this.buried.stream().filter(find -> find != Find.SUPPLY).count();
-        // With patches broken instead of brushed, the supplies are what goes missing.
+        // With patches broken instead of brushed, or built over, the supplies are what goes missing.
         boolean skipSupplies = mustFind >= patchesLeft;
         for (int i = 0; i < this.buried.size(); i++) {
             if (!skipSupplies || this.buried.get(i) != Find.SUPPLY) {

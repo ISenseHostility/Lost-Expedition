@@ -8,7 +8,7 @@
 Build the jars first. There are three parts:
 
 - servers: every jar on a normally installed server, for every Minecraft version it's for.
-- games:   a real game joins, digs up a camp, reads the pages, and uses the relics. Screenshots go to <work>/screenshots.
+- games:   a real game joins, digs up what a creeper leaves of a camp, reads the pages, and uses the relics. Screenshots go to <work>/screenshots.
 - worlds:  worlds that move to a new version of the mod or of Minecraft keep everything. This needs the last release:
            --old <folder> is a checkout of it, with its jars built.
 
@@ -20,6 +20,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import select
@@ -39,7 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MOD = 'lost_expedition'
 LOADERS = ('fabric', 'forge', 'neoforge')
-RELICS = {'felt_wraps': 'muffled', 'forged_signet': 'disguised', 'pearl_charm': 'clear_headed'}
+RELICS = {'felt_wraps': 'muffled', 'forged_signet': 'disguised', 'pearl_charm': 'clear_headed', 'reed_sandals': 'light_footed'}
 PLAYER = 'Tester'
 PLAYER_ID = uuid.UUID(bytes=hashlib.md5(f'OfflinePlayer:{PLAYER}'.encode()).digest(), version=3)
 SEED = '1470'
@@ -212,7 +213,8 @@ def free_port():
 
 # What Forge and NeoForge say about every mod and about the game itself, when a world moves to a newer version.
 # NeoForge gave the data packs of mods other names after 1.20.1: test_move checks that they're still there.
-MOVED = ('mods have version differences that were not resolved', 'Object did not get ID it asked for', 'Missing data pack mod:')
+# Fabric names everything that a new version of a mod adds to an existing world.
+MOVED = ('mods have version differences that were not resolved', 'Object did not get ID it asked for', 'Missing data pack mod:', 'to saved/remote registry.')
 
 
 def problems(log):
@@ -658,6 +660,9 @@ def test_game(work, mc, loader, root):
         server.find_camp()
         patches = server.patches()
         check(len(patches) == 6, f'The camp has {len(patches)} patches')
+        blow_up(server, max(patches, key=lambda patch: min(math.dist(patch, other) for other in patches if other != patch)))
+        patches = server.patches()
+        check(4 <= len(patches) <= 5, f'The camp has {len(patches)} patches left after the explosion')
         for i, pos in enumerate(patches):
             game.dig(pos)
             if i == 0:
@@ -686,6 +691,7 @@ def test_game(work, mc, loader, root):
                 server.run(f'effect give {PLAYER} mining_fatigue 1000 2')
             game.use_relic(relic, slot, 2)
             check(relic != 'pearl_charm' or 'Removed' not in server.run(f'effect clear {PLAYER} mining_fatigue'), 'Mining Fatigue is still there')
+        step_on_plate(server)
         if server.number >= (1, 21):
             use_key(game)
         game.put(5, f'{MOD}:relic_scrap 3')
@@ -695,6 +701,30 @@ def test_game(work, mc, loader, root):
         again = game.journal()
         check(book.count('.story.') == again.count('.story.'), f'The journal changed after a restart: {again[:3000]}')
         check(game.charges(1) == 2, 'The charges changed after a restart')
+
+
+def blow_up(server, pos):
+    """Blows up a patch of suspicious dirt with a small creeper. The rest of the camp can still hold its pages and relic."""
+    x, y, z = pos
+    server.run(f'tp {PLAYER} {x + 5}.5 {y + 2} {z}.5')  # mobs far away from players stand still
+    server.run('difficulty easy')  # there are no creepers on peaceful
+    server.run(f'summon creeper {x}.5 {y + 1} {z}.5 {{ignited:1b,Fuse:1s,ExplosionRadius:1b}}')
+    wait_for('the creeper to blow up the patch', lambda: server.test(f'block {x} {y} {z} air'), 10)
+    server.run('difficulty peaceful')
+
+
+def step_on_plate(server):
+    """Stands on a pressure plate with the effect of the sandals, until it's gone."""
+    x, z = server.camp
+    server.run(f'setblock {x} 259 {z} stone')
+    server.run(f'setblock {x} 260 {z} stone_pressure_plate')
+    server.run(f'effect give {PLAYER} {MOD}:light_footed 1000')
+    server.run(f'tp {PLAYER} {x}.5 260 {z}.5')
+    time.sleep(3)
+    check(server.test(f'entity @a[name={PLAYER},x={x},y=260,z={z},distance=..2]'), 'The player should be on the plate')
+    check(server.test(f'block {x} 260 {z} stone_pressure_plate[powered=false]'), "The plate shouldn't feel the player")
+    server.run(f'effect clear {PLAYER}')
+    wait_for('the plate to feel the player', lambda: server.test(f'block {x} 260 {z} stone_pressure_plate[powered=true]'), 5)
 
 
 def use_key(game):
