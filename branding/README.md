@@ -12,7 +12,7 @@ Everything you see on the README and the CurseForge page is drawn here, in code,
 | `logo.gif`, `logo.png` | The name on its own, on a transparent background |
 | `banner.gif`, `banner.png` | The top of the README and the CurseForge page |
 | `trip.gif`, `trip.png` | The five steps of a trip |
-| `expeditions.gif`, `expeditions.png` | The four expeditions, their relics and where they were going |
+| `expeditions.gif`, `expeditions.png` | The five expeditions, their relics and where they were going |
 | `headers/` | Section headings, one per section |
 | `badges/` | Loaders, links and Minecraft versions |
 | `items/` | Item icons for tables, enlarged from the in-game textures |

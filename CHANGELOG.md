@@ -2,6 +2,17 @@
 
 Every version comes out for all LTS versions of Minecraft: 1.20.1, 1.21.1 and 26.x (26.1 to 26.4.1).
 
+## [1.1.0]
+
+A new expedition. Update the server and the players together: there's a new item, so the old and the new version can't play with each other.
+
+- **The Scholars** were headed for a Desert Pyramid, to measure it and not to rob it. They left three new stories, which makes 15 (12 on 1.20.1).
+- **Reed Sandals** are their relic: pressure plates and tripwires can't feel you for 30 seconds. Long enough to empty the chests around the TNT, if you're off the plate before the reed gives.
+- **Worlds you already play in** have Scholars as well: a camp where nobody has brushed anything yet can turn out to be theirs. Camps you have started on stay as they are.
+- **No One Forgotten** now asks for the Scholars' story too. If you already have the advancement, you keep it.
+- **Fixed:** a creeper that blew up a patch of suspicious dirt could take the relic of the camp with it. The pages and the relic now move to the patches that are left, like they do when you break one yourself.
+- **Fixed:** the same when a village was built right through a camp. That can cover some of its patches, and then the last page and the relic were missing. This also works for camps that are already in your world.
+
 ## [1.0.1]
 
 Fixes for worlds that move to a newer version of Minecraft. A world that has already moved gets its old journals back as well. Nothing changes for worlds that stay on the same version.

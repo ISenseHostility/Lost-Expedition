@@ -27,9 +27,9 @@ Vanilla brushing ends with a pottery sherd in a chest. Here it starts an adventu
 <img src="branding/headers/features.gif" alt="Features" width="100%">
 
 - **🖌️ Camps worth digging up:** every abandoned camp has six patches of suspicious dirt. Together they always hold three torn pages, two handfuls of supplies and one relic.
-- **📖 A journal that fills itself:** read a page and it's added to your Field Journal. You get the journal with your first page, and there are 12 stories to piece together.
+- **📖 A journal that fills itself:** read a page and it's added to your Field Journal. You get the journal with your first page, and there are 15 stories to piece together.
 - **🗺️ A real destination:** the third page reveals where they were going, and gives you a map with a red X on it.
-- **🎒 Relics that help you there:** walk past a warden in felt boots, reopen a looted vault, or stroll through a mansion in disguise. Each one is made for the place its owner never reached.
+- **🎒 Relics that help you there:** walk past a warden in felt boots, reopen a looted vault, stroll through a mansion in disguise, or stand on a trap that doesn't notice. Each one is made for the place its owner never reached.
 - **♻️ A reason to keep brushing:** relics have three charges. Relic Scraps win them back, and those come out of the old brushing sites too: desert wells and pyramids, ocean ruins and trail ruins.
 - **🏕️ Camps on every version:** 26.3 and newer use Minecraft's own abandoned camps. Older versions get camps made for this mod, with five layouts in four kinds of wood.
 - **🏆 Four advancements** that show the way, from the first page to the last expedition.
@@ -50,7 +50,7 @@ Vanilla brushing ends with a pottery sherd in a chest. Here it starts an adventu
 <a name="the-expeditions"></a>
 <img src="branding/headers/expeditions.gif" alt="The expeditions" width="100%">
 
-<img src="branding/expeditions.gif" alt="Miners left Felt Wraps for the Ancient City, Locksmiths a Filed Key for the Trial Chambers, Deserters a Forged Signet for the Woodland Mansion, and Divers a Pearl Charm for the Ocean Monument" width="100%">
+<img src="branding/expeditions.gif" alt="Miners left Felt Wraps for the Ancient City, Locksmiths a Filed Key for the Trial Chambers, Deserters a Forged Signet for the Woodland Mansion, Divers a Pearl Charm for the Ocean Monument, and Scholars Reed Sandals for the Desert Pyramid" width="100%">
 
 | Relic | Left by | Headed for | What it does |
 | --- | --- | --- | --- |
@@ -58,6 +58,7 @@ Vanilla brushing ends with a pottery sherd in a chest. Here it starts an adventu
 | <img src="branding/items/filed_key.png" alt="" width="32" height="32"> **Filed Key** | The Locksmiths | Trial Chambers | Use it on a vault you have already opened, and it forgets you. Bring another Trial Key to open it again. |
 | <img src="branding/items/forged_signet.png" alt="" width="32" height="32"> **Forged Signet** | The Deserters | Woodland Mansion | Illagers, ravagers, witches and vexes ignore you for a minute, or until you hurt one of them. |
 | <img src="branding/items/pearl_charm.png" alt="" width="32" height="32"> **Pearl Charm** | The Divers | Ocean Monument | Mining Fatigue can't touch you for 5 minutes, and goes away if you already have it. |
+| <img src="branding/items/reed_sandals.png" alt="" width="32" height="32"> **Reed Sandals** | The Scholars | Desert Pyramid | Pressure plates and tripwires can't feel you for 30 seconds. That's enough to loot the room with the TNT, if you get off the plate in time. |
 
 The Locksmiths aren't in the 1.20.1 version, because that version has no trial chambers.
 
@@ -132,7 +133,7 @@ These tags and tables can be changed as well:
 | File | What it's for |
 | --- | --- |
 | Structure tag `lost_expedition:camps` | Structures that get suspicious dirt. It replaces dirt paths in the first piece of the structure. |
-| Structure tags `lost_expedition:destination/…` | Where the built-in expeditions were headed: `miners`, `locksmiths`, `deserters`, `divers` |
+| Structure tags `lost_expedition:destination/…` | Where the built-in expeditions were headed: `miners`, `locksmiths`, `deserters`, `divers`, `scholars` |
 | Item tag `lost_expedition:common_finds` | Finds that can be a Relic Scrap instead, at every brushing site |
 | Entity type tag `lost_expedition:fooled_by_signet` | Mobs that the Forged Signet works on |
 | Loot table `lost_expedition:archaeology/camp_supplies` | The supplies buried at camps |
@@ -157,7 +158,7 @@ Found a mod that doesn't get along? Please [open an issue](https://github.com/IS
 That camp generated before you installed the mod. Newly generated ones have it.
 
 **I read three pages, but got no map.**<br>
-There's no such place within 100 chunks of that camp. The journal says "the trail has gone cold". You can still use the relic anywhere.
+There's no such place within thousands of blocks of that camp. The journal says "the trail has gone cold". You can still use the relic anywhere.
 
 **I lost a page before reading it.**<br>
 Then that story stays incomplete. The other pages can still be read, and the next camp has a new story.

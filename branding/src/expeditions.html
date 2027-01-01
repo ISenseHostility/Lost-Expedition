@@ -2,28 +2,28 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Lost Expedition: the four expeditions</title>
+<title>Lost Expedition: the five expeditions</title>
 <link rel="stylesheet" href="lib/base.css">
 <script src="lib/pixel.js"></script>
 <style>
-  #art { width: 1600px; height: 464px; }
+  #art { width: 1984px; height: 464px; }
   .card { position: absolute; width: 368px; text-align: center; display: flex; flex-direction: column; align-items: center; }
   .card b {
-    font: 52px/0.8 'Jersey 10', sans-serif; font-weight: normal; color: var(--amber); white-space: nowrap;
+    font: 60px/0.8 'Jersey 10', sans-serif; font-weight: normal; color: var(--amber); white-space: nowrap;
     text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink),
       4px 4px 0 var(--ink), -4px 4px 0 var(--ink), 0 8px 0 var(--ink);
   }
   .card span { font: 700 15px/1.3 'Silkscreen', monospace; letter-spacing: 1px; color: var(--teal-light); margin-top: 16px; }
-  .card p { font: 500 24px/1.25 'Pixelify Sans', sans-serif; color: var(--paper); margin-top: 10px; }
+  .card p { font: 500 29px/1.2 'Pixelify Sans', sans-serif; color: var(--paper); margin-top: 10px; }
 </style>
 </head>
 <body>
 <div id="art"><div class="layer" id="labels"></div></div>
 <script>
   const { C, px, rect, vGradient, glow, draw, outline, S, frame, textures, clock, sway, loop, during, flicker, glint, rng, dither, mix, show } = PX;
-  const SCALE = 8, W = 200, H = 58, CARD = 46, GAP = 2, X0 = 5, Y0 = 4, CH = 28;
+  const SCALE = 8, W = 248, H = 58, CARD = 46, GAP = 2, X0 = 5, Y0 = 4, CH = 28;
 
-  textures(['item/felt_wraps', 'item/filed_key', 'item/forged_signet', 'item/pearl_charm']).then((tex) => {
+  textures(['item/felt_wraps', 'item/filed_key', 'item/forged_signet', 'item/pearl_charm', 'item/reed_sandals']).then((tex) => {
     /** A paper rim around the outside of a sprite, but not in its holes. */
     const rimmed = (spr) => {
       const w = spr.w + 2, h = spr.h + 2, at = (x, y) => (spr.data[y - 1] || [])[x - 1], outside = new Set(['0,0']), queue = [[0, 0]];
@@ -99,11 +99,34 @@
       });
     };
 
+    /** A desert pyramid at sundown: two towers, and sand on the wind. */
+    const pyramid = (c, x0, y0, inside) => {
+      vGradient(c, x0 + 1, y0 + 1, CARD - 2, CH - 2, ['#3a2a5c', '#8a3f5a', '#d9744a', '#f2b25e']);
+      glow(c, x0 + 8, y0 + 13, 7 + 0.5 * sway(1), ['#e88a4e', '#f7c566'], inside);
+      for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x, y) < 3.3 && inside(x0 + 8 + x, y0 + 13 + y)) px(c, x0 + 8 + x, y0 + 13 + y, '#ffe9a8');
+      const stone = (x, y, edge) => { if (inside(x0 + x, y0 + y)) px(c, x0 + x, y0 + y, edge ? '#f0dfa6' : y % 4 === 3 ? '#b59a5e' : (x * 3 + y * 7) % 11 === 0 ? '#c4ab6c' : '#d8c284'); };
+      for (let j = 0; j < 13; j++) for (let x = 10 + j; x <= 35 - j; x++) stone(x, 24 - j, x === 10 + j); // the pyramid
+      [6, 33].forEach((l) => { // the towers, with the pattern in orange
+        for (let y = 9; y < 25; y++) for (let x = l; x < l + 7; x++) stone(x, y, x === l || y === 9);
+        [[3, 12], [2, 13], [4, 13], [1, 14], [3, 14], [5, 14], [2, 15], [4, 15], [3, 16]].forEach(([x, y]) => { if (inside(x0 + l + x, y0 + y)) px(c, x0 + l + x, y0 + y, '#c8632b'); });
+      });
+      for (let y = 19; y < 25; y++) for (let x = 21; x < 25; x++) if (inside(x0 + x, y0 + y)) px(c, x0 + x, y0 + y, y === 19 ? '#b59a5e' : '#2a1c18');
+      for (let x = 0; x < CARD; x++) { // dunes
+        const top = Math.round(24 + 1.2 * Math.sin(x / 6));
+        for (let y = top; y < CH - 1; y++) if (inside(x0 + x, y0 + y)) px(c, x0 + x, y0 + y, y === top ? '#f3dc98' : (x + y * 3) % 9 === 0 ? '#c9a964' : '#dfc27c');
+      }
+      [[3, 0], [17, 0.3], [29, 0.6], [40, 0.8]].forEach(([y, phase]) => { // whole laps, so the loop has no seam
+        const x = Math.round(1 + loop(1, phase) * (CARD - 3)), h = y % 7 + 15;
+        if (inside(x0 + x, y0 + h)) px(c, x0 + x, y0 + h, '#fff0bd');
+      });
+    };
+
     const CARDS = [
       { relic: 'item/felt_wraps', name: 'Felt Wraps', trip: 'Miners · Ancient City', text: 'Sculk can’t hear you<br>for 30 seconds', scene: ancientCity },
       { relic: 'item/filed_key', name: 'Filed Key', trip: 'Locksmiths · Trial Chambers', text: 'Opens a vault<br>you already looted', scene: trialChambers },
       { relic: 'item/forged_signet', name: 'Forged Signet', trip: 'Deserters · Woodland Mansion', text: 'Illagers take you<br>for one of them', scene: mansion },
       { relic: 'item/pearl_charm', name: 'Pearl Charm', trip: 'Divers · Ocean Monument', text: 'No Mining Fatigue<br>for five minutes', scene: monument },
+      { relic: 'item/reed_sandals', name: 'Reed Sandals', trip: 'Scholars · Desert Pyramid', text: 'Pressure plates can’t<br>feel you for 30 seconds', scene: pyramid },
     ];
 
     show(W, H, SCALE, (c) => {
@@ -120,7 +143,7 @@
         card.scene(c, x0, Y0, inside);
         for (let x = x0 + 1; x < x0 + CARD - 1; x++) if ((x + Y0) % 2) px(c, x, Y0 + 1, C.n6);
         // The relic floats in front, and shines in its turn.
-        const start = 0.05 + i * 0.22, spr = rimmed(outline(tex[card.relic]));
+        const start = 0.04 + i * 0.18, spr = rimmed(outline(tex[card.relic]));
         const lift = Math.round(0.9 * Math.sin(2 * Math.PI * (clock.at / 24)) * (i % 2 ? 1 : -1));
         const y = Y0 + 4 + (clock.at === 0 ? 0 : lift);
         draw(c, glint(spr, during(start, 0.18), '#ffffff', C.ink), x0 + Math.floor((CARD - spr.w) / 2), y);
