@@ -1,11 +1,29 @@
 {
   "1.1.0": {
-    "status": "publishing",
+    "status": "published",
     "commit": "78cad08e6a3ada7b7fbfcdcdf5a753cb2757f4fe",
     "runs": [
       53131322985
     ],
-    "files": {}
+    "files": {
+      "lost_expedition-fabric-1.20.1-1.1.0.jar": 10794930,
+      "lost_expedition-fabric-1.21.1-1.1.0.jar": 10794923,
+      "lost_expedition-fabric-26.1-1.1.0.jar": 10794927,
+      "lost_expedition-fabric-26.2-1.1.0.jar": 10794941,
+      "lost_expedition-fabric-26.3-1.1.0.jar": 10794939,
+      "lost_expedition-fabric-26.4.1-1.1.0.jar": 10794932,
+      "lost_expedition-forge-1.20.1-1.1.0.jar": 10794935,
+      "lost_expedition-forge-1.21.1-1.1.0.jar": 10794922,
+      "lost_expedition-forge-26.1-1.1.0.jar": 10794928,
+      "lost_expedition-forge-26.2-1.1.0.jar": 10794942,
+      "lost_expedition-forge-26.3-1.1.0.jar": 10794938,
+      "lost_expedition-forge-26.4.1-1.1.0.jar": 10794931,
+      "lost_expedition-neoforge-1.21.1-1.1.0.jar": 10794924,
+      "lost_expedition-neoforge-26.1-1.1.0.jar": 10794929,
+      "lost_expedition-neoforge-26.2-1.1.0.jar": 10794943,
+      "lost_expedition-neoforge-26.3-1.1.0.jar": 10794940,
+      "lost_expedition-neoforge-26.4.1-1.1.0.jar": 10794933
+    }
   },
   "1.0.1": {
     "status": "published",
