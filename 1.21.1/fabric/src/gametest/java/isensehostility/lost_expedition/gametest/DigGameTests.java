@@ -50,10 +50,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -127,6 +137,29 @@ public class DigGameTests implements FabricGameTest {
             }
         }
         helper.assertTrue(camps > 0, "There are no camps");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void aCampWithFewPathsUsesOtherGround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = new BlockPos(3000, 100, 5000);
+        StructureTemplateManager templates = level.getStructureManager();
+        // Seven by seven blocks of sand with three dirt paths, and more than half of it under logs.
+        StructurePoolElement element = StructurePoolElement.single("lost_expedition_gametest:few_paths").apply(StructureTemplatePool.Projection.RIGID);
+        BoundingBox bounds = element.getBoundingBox(templates, pos, Rotation.NONE);
+        StructurePiece piece = new PoolElementStructurePiece(templates, element, pos, 1, Rotation.NONE, bounds, LiquidSettings.IGNORE_WATERLOGGING);
+        Structure camp = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTagOrEmpty(ModTags.CAMPS).iterator().next().value();
+        DigSites.buryFinds(level, camp, new PiecesContainer(List.of(piece)), bounds);
+        Set<BlockPos> patches = new HashSet<>();
+        for (BlockPos at : BlockPos.betweenClosed(pos, pos.offset(6, 1, 6))) {
+            if (level.getBlockState(at).is(ModContent.suspiciousDirt)) {
+                patches.add(at.immutable());
+                helper.assertTrue(at.getY() == pos.getY() && at.getZ() <= pos.getZ() + 3, "There is a patch below a log: " + at);
+            }
+        }
+        helper.assertTrue(patches.size() == DigSite.PATCHES, "Expected six patches, got " + patches);
+        helper.assertTrue(patches.containsAll(List.of(pos.offset(1, 0, 1), pos.offset(3, 0, 1), pos.offset(5, 0, 1))), "The paths should come first, got " + patches);
         helper.succeed();
     }
 
@@ -219,6 +252,66 @@ public class DigGameTests implements FabricGameTest {
             patches.forEach(pos -> finds.add(dig(helper, pos, player)));
             assertFinds(helper, finds, 0);
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void theLastPatchHasWhatIsBuiltOver(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int left = 1; left <= 3; left++) {
+            ServerPlayer player = player(helper);
+            List<BlockPos> patches = placeCamp(helper);
+            while (patches.size() > left) {
+                level.setBlockAndUpdate(patches.remove(0), Blocks.STONE.defaultBlockState());
+            }
+            List<ItemStack> finds = new ArrayList<>();
+            patches.forEach(pos -> finds.add(dig(helper, pos, player)));
+            finds.addAll(covered(level, patches.get(left - 1)));
+            assertFinds(helper, finds, 0);
+        }
+
+        // Those that a player broke are wasted.
+        ServerPlayer player = player(helper);
+        List<BlockPos> patches = placeCamp(helper);
+        while (patches.size() > 2) {
+            breakBlock(level, patches.remove(0), player);
+        }
+        patches.forEach(pos -> dig(helper, pos, player));
+        helper.assertTrue(covered(level, patches.get(1)).isEmpty(), "Broken patches shouldn't give anything");
+        helper.succeed();
+    }
+
+    /** What came out of the last patch, apart from its own find: pages, relics and scraps. */
+    static List<ItemStack> covered(ServerLevel level, BlockPos pos) {
+        List<ItemStack> finds = new ArrayList<>();
+        for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2))) {
+            if (drop.getItem().is(ModContent.tornPage) || drop.getItem().getItem() instanceof RelicItem || drop.getItem().is(ModContent.relicScrap)) {
+                finds.add(drop.getItem().copy());
+                drop.discard();
+            }
+        }
+        return finds;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+    public void aRuinedPortalNextToTheCampCostsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var portal = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(BuiltinStructures.RUINED_PORTAL_STANDARD);
+        var camp = (Holder.Reference<Structure>) level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTagOrEmpty(ModTags.CAMPS).iterator().next();
+        int portals = 0;
+        for (int i = 0; i < 24; i++) {
+            // Both are placed from the corner of this chunk. The portal is always in it, and the camp can be on any side.
+            BlockPos corner = new BlockPos(3008 + i * 160, 0, 8000);
+            List<BlockPos> patches = placeCamp(helper, camp, corner);
+            if (patches.stream().anyMatch(pos -> pos.getX() > corner.getX() && pos.getZ() > corner.getZ())) {
+                continue;
+            }
+            placeStructure(level, portal, corner);
+            portals++;
+            patches.removeIf(pos -> level.getBlockState(pos).is(ModContent.suspiciousDirt));
+            helper.assertTrue(patches.isEmpty(), "The portal's netherrack covered " + patches);
+        }
+        helper.assertTrue(portals > 8, "Only " + portals + " camps have a portal");
         helper.succeed();
     }
 
@@ -421,6 +514,14 @@ public class DigGameTests implements FabricGameTest {
         player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
     }
 
+    private static void placeStructure(ServerLevel level, Holder.Reference<Structure> structure, BlockPos pos) {
+        try {
+            PlaceCommand.placeStructure(level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(level), structure, pos);
+        } catch (Exception e) {
+            throw new IllegalStateException("Couldn't place " + structure, e);
+        }
+    }
+
     private static List<BlockPos> placeCamp(GameTestHelper helper) {
         var camps = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE).getTagOrEmpty(ModTags.CAMPS).iterator();
         return placeCamp(helper, (Holder.Reference<Structure>) camps.next());
@@ -439,11 +540,7 @@ public class DigGameTests implements FabricGameTest {
             }
         }
         int ground = level.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ());
-        try {
-            PlaceCommand.placeStructure(level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(level), camp, pos);
-        } catch (Exception e) {
-            throw new IllegalStateException("Couldn't place " + camp, e);
-        }
+        placeStructure(level, camp, pos);
         List<BlockPos> patches = new ArrayList<>();
         for (BlockPos at : BlockPos.betweenClosed(pos.offset(-56, ground - 16, -56), pos.offset(56, ground + 16, 56))) {
             if (level.getBlockState(at).is(ModContent.suspiciousDirt)) {
@@ -468,7 +565,7 @@ public class DigGameTests implements FabricGameTest {
         }
         // Plants nearby may drop something as well.
         for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.5))) {
-            if (drop.getItem().is(find.getItem()) && drop.getItem().getCount() == find.getCount()) {
+            if (ItemStack.matches(drop.getItem(), find)) {
                 drop.discard();
                 return find;
             }

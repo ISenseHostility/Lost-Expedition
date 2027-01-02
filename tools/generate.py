@@ -35,6 +35,9 @@ COMMON_FINDS = ['wheat', 'wheat_seeds', 'beetroot_seeds', 'wooden_hoe', 'stick',
                 'white_dye', 'yellow_dye', 'orange_dye', 'blue_dye', 'light_blue_dye', 'oak_hanging_sign', 'spruce_hanging_sign'] + [
     f'{color}_stained_glass_pane' for color in ('blue', 'light_blue', 'magenta', 'pink', 'purple', 'red', 'yellow')]
 
+# What hides the finds at a camp that doesn't have enough dirt paths, like some of Terralith's.
+CAMP_GROUND = ['dirt', 'coarse_dirt', 'rooted_dirt', 'grass_block', 'podzol', 'mycelium', 'moss_block', 'mud', 'gravel', 'sand', 'red_sand']
+
 FOOLED_BY_SIGNET = ['pillager', 'vindicator', 'evoker', 'illusioner', 'ravager', 'witch', 'vex']
 
 
@@ -60,6 +63,8 @@ class Pack:
         self.write(f'data/{namespace}/{kind}/{name}.json', value)
 
     def tag(self, registry, name, values, namespace=MOD):
+        """What another mod adds is optional, as the game refuses a tag with something unknown in it."""
+        values = [value if value.lstrip('#').split(':')[0] in ('minecraft', MOD) else {'id': value, 'required': False} for value in values]
         self.data(f'tags/{registry}', name, {'values': values}, namespace)
 
 
@@ -94,7 +99,10 @@ def common_data(pack, expeditions):
         pack.tag('worldgen/structure', f'destination/{name}', expedition['structures'])
     pack.tag('item', 'common_finds', [f'minecraft:{item}' for item in COMMON_FINDS])
     pack.tag('entity_type', 'fooled_by_signet', [f'minecraft:{mob}' for mob in FOOLED_BY_SIGNET])
+    pack.tag('block', 'camp_ground', [f'minecraft:{block}' for block in CAMP_GROUND])
     pack.tag('block', 'mineable/shovel', [f'{MOD}:suspicious_dirt'], namespace='minecraft')
+    # Otherwise the netherrack of a ruined portal nearby covers the patches.
+    pack.tag('block', 'features_cannot_replace', [f'{MOD}:suspicious_dirt'], namespace='minecraft')
 
     ingredients = ['minecraft:book', 'minecraft:string']
     if pack.version < (1, 21, 2):
@@ -170,7 +178,7 @@ def own_camps(pack, generate=True):
         nbt.write(folder / wood / f'{layout}.nbt', camp.template())
         pools.setdefault(wood, []).append(f'{MOD}:camp/{wood}/{layout}')
     for wood, kit in camps.KITS.items():
-        pack.tag('worldgen/biome', f'has_structure/camp_{wood}', kit['biomes'])
+        pack.tag('worldgen/biome', f'has_structure/camp_{wood}', kit['biomes'] + camps.modded_biomes(wood))
         pack.data('worldgen/template_pool', f'camp/{wood}', {
             **({'name': f'{MOD}:camp/{wood}'} if pack.plural else {}),
             'fallback': 'minecraft:empty',
@@ -228,6 +236,11 @@ def main():
         shutil.rmtree(pack.folder, ignore_errors=True)
         loot(pack)
         own_camps(pack, generate=version < (26, 3))  # 26.3 has its own
+
+    for folder, structures in (('1.20.1', 'structures'), ('1.21.1', 'structure'), ('26.x', 'structure')):
+        tests = ROOT / folder / f'fabric/src/gametest/resources/data/{MOD}_gametest' / structures
+        tests.mkdir(parents=True, exist_ok=True)
+        nbt.write(tests / 'few_paths.nbt', camps.few_paths().template())
 
 
 if __name__ == '__main__':

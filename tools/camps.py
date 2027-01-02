@@ -18,6 +18,47 @@ KITS = {
         'minecraft:jungle', 'minecraft:sparse_jungle', 'minecraft:bamboo_jungle']),
 }
 
+# The same for the biomes of other mods: those with room for a camp, and without too many cliffs.
+MODDED_BIOMES = {
+    'terralith': {
+        'oak': 'birch_taiga blooming_plateau blooming_valley brushland cloud_forest lavender_forest lavender_valley moonlight_grove '
+               'moonlight_valley sakura_grove sakura_valley steppe temperate_highlands valley_clearing',
+        'spruce': 'alpine_grove alpine_highlands cold_shrubland forested_highlands highlands lush_valley rocky_shrubland shield shield_clearing '
+                  'siberian_grove siberian_taiga snowy_maple_forest snowy_shield wintry_forest wintry_lowlands yosemite_lowlands',
+        'acacia': 'arid_highlands hot_shrubland savanna_badlands savanna_slopes shrubland',
+        'jungle': 'amethyst_rainforest rocky_jungle tropical_jungle',
+    },
+    'biomesoplenty': {
+        'oak': 'aspen_glade grassland jacaranda_glade lavender_field mediterranean_forest mystic_grove old_growth_woodland orchard origin_valley '
+               'overgrown_greens pasture prairie pumpkin_patch rocky_shrubland shrubland subtropics woodland',
+        'spruce': 'coniferous_forest field fir_clearing forested_field maple_woods redwood_forest seasonal_forest snowy_coniferous_forest '
+                  'snowy_fir_clearing snowy_maple_woods tundra',
+        'acacia': 'lush_savanna scrubland',
+        'jungle': 'fungal_jungle rainforest rocky_rainforest',
+    },
+    'regions_unexplored': {
+        'oak': 'autumnal_maple_forest bamboo_forest barley_fields clover_plains deciduous_forest flower_fields grassland highland_fields '
+               'magnolia_woodland maple_forest mauve_hills old_growth_forest orchard poppy_fields prairie pumpkin_fields rocky_meadow '
+               'silver_birch_forest temperate_grove willow_forest windswept_maple_forest wisteria_grove',
+        'spruce': 'blackwood_taiga boreal_taiga cold_boreal_taiga cold_deciduous_forest frozen_pine_taiga golden_boreal_taiga '
+                  'old_growth_boreal_taiga old_growth_golden_boreal_taiga pine_taiga redwoods shrubland sparse_redwoods tundra',
+        'acacia': 'baobab_savanna dry_bushland outback steppe',
+        'jungle': 'eucalyptus_forest rainforest sparse_rainforest',
+    },
+    'biomeswevegone': {
+        'oak': 'allium_shrubland amaranth_grassland asphodel_meadow coconino_meadow forgotten_forest orchard overgrowth_woodlands prairie '
+               'pumpkin_valley rose_fields sakura_grove temperate_grove tuscany_plains zelkova_forest',
+        'spruce': 'aspen_boreal black_forest canadian_shield cika_woods coniferous_forest frosted_coniferous_forest frosted_taiga maple_taiga '
+                  'redwood_thicket',
+        'acacia': 'araucaria_savanna baobab_savanna firecracker_chaparral ironwood_gour',
+        'jungle': 'fragment_jungle jacaranda_jungle tropical_rainforest',
+    },
+}
+
+
+def modded_biomes(wood):
+    return [f'{mod}:{biome}' for mod, kits in MODDED_BIOMES.items() for biome in kits[wood].split()]
+
 
 class Camp:
     def __init__(self, wood, layout):
@@ -216,3 +257,13 @@ def all_camps():
             build(camp)
             assert len(camp.open_paths()) >= 14, (wood, name, len(camp.open_paths()))
             yield wood, name, camp
+
+
+def few_paths():
+    """For the game tests: a camp like those of other mods, on sand with three dirt paths. Half of it is below a log."""
+    camp = Camp('oak', 'few_paths')
+    for x in range(7):
+        for z in range(7):
+            camp.blocks[x, 0, z] = ('minecraft:dirt_path' if z == 1 and x in (1, 3, 5) else 'minecraft:sand', {}, None)
+            camp.blocks[x, 1, z] = ('minecraft:oak_log', {'axis': 'y'}, None) if z > 3 else ('minecraft:air', {}, None)
+    return camp

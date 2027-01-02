@@ -52,21 +52,15 @@ public class WorldCheck implements ModInitializer {
             BlockPos camp = level.findNearestMapStructure(ModTags.CAMPS, new BlockPos(i * 3000, 64, i % 2 * 3000), 100, false);
             require(camp != null, "There are no camps");
             List<BlockPos> patches = patches(level, camp);
-            // A village can be built right through a camp. What matters is still in there, if there are four patches left.
-            boolean village = patches.size() >= 4 && hasVillage(level, patches.get(0));
+            // A village can be built right through a camp. What matters is still in there, in the patches that are left.
+            boolean village = !patches.isEmpty() && hasVillage(level, patches.get(0));
             require(patches.size() == DigSite.PATCHES || village, "The camp at " + camp + " has " + patches.size() + " patches");
             player.getInventory().clearContent();
-            List<ItemStack> pages = new ArrayList<>();
             List<ItemStack> finds = new ArrayList<>();
-            int relics = 0;
-            for (BlockPos pos : patches) {
-                ItemStack find = DigGameTests.dig(level, pos, player);
-                finds.add(find);
-                if (find.is(ModContent.tornPage)) {
-                    pages.add(find);
-                }
-                relics += find.getItem() instanceof RelicItem ? 1 : 0;
-            }
+            patches.forEach(pos -> finds.add(DigGameTests.dig(level, pos, player)));
+            finds.addAll(DigGameTests.covered(level, patches.get(patches.size() - 1)));
+            List<ItemStack> pages = finds.stream().filter(find -> find.is(ModContent.tornPage)).toList();
+            long relics = finds.stream().filter(find -> find.getItem() instanceof RelicItem).count();
             require(pages.size() == 3 && relics == 1, "Expected 3 pages, a relic and 2 supplies, got " + finds);
             long start = System.nanoTime();
             pages.forEach(page -> DigGameTests.use(player, page));

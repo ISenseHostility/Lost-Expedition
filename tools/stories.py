@@ -1,5 +1,7 @@
 """The expeditions: who they were, where they were headed, and the pages they left behind."""
 
+# The structures include those of mods that replace the game's own, as there would be nowhere to go otherwise.
+
 # Pages have to fit on a book page under a three line heading, so keep them under 175 characters.
 EXPEDITIONS = {
     'miners': {
@@ -56,7 +58,7 @@ EXPEDITIONS = {
     'divers': {
         'name': 'The Divers',
         'place': 'Ocean Monument',
-        'structures': ['minecraft:monument'],
+        'structures': ['minecraft:monument', 'betteroceanmonuments:ocean_monument'],
         'relic': 'pearl_charm',
         'stories': [
             ["Dived again. The moment I saw the green lights, my arms turned to lead. Couldn't chip a single stone loose.",
@@ -73,7 +75,7 @@ EXPEDITIONS = {
     'scholars': {
         'name': 'The Scholars',
         'place': 'Desert Pyramid',
-        'structures': ['minecraft:desert_pyramid'],
+        'structures': ['minecraft:desert_pyramid', 'betterdeserttemples:desert_temple'],
         'relic': 'reed_sandals',
         'stories': [
             ["Professor Hale stepped on a stone plate, and it clicked. We've put his name first on the paper. It seemed only right.",

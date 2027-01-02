@@ -3,16 +3,17 @@
 
     python3 test/servertest.py --accept-eula                          everything
     python3 test/servertest.py --accept-eula --mc 26.4 --loader forge only a part
-    python3 test/servertest.py --accept-eula --only servers           servers, games or worlds
+    python3 test/servertest.py --accept-eula --only servers           servers, games, worlds or mods
 
-Build the jars first. There are three parts:
+Build the jars first. There are four parts:
 
 - servers: every jar on a normally installed server, for every Minecraft version it's for.
 - games:   a real game joins, digs up what a creeper leaves of a camp, reads the pages, and uses the relics. Screenshots go to <work>/screenshots.
 - worlds:  worlds that move to a new version of the mod or of Minecraft keep everything. This needs the last release:
            --old <folder> is a checkout of it, with its jars built.
+- mods:    the same jars next to other mods, downloaded from Modrinth: ones that replace structures or add biomes, and Sodium and Lithium in the game.
 
-Needs Java 17, 21 and 25 in /usr/lib/jvm. The last two parts also need portablemc, Xvfb, xdotool and ImageMagick.
+Needs Java 17, 21 and 25 in /usr/lib/jvm. Everything but the servers also needs portablemc, Xvfb, xdotool and ImageMagick.
 Loaders, servers and games are downloaded to --work, and used again the next time.
 """
 import argparse
@@ -40,6 +41,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MOD = 'lost_expedition'
 LOADERS = ('fabric', 'forge', 'neoforge')
+# Mods to test with, and what to look at: where the expeditions are headed, or the camps in the biomes of the mod with this id.
+OTHER_MODS = {
+    'yungs-better-desert-temples': 'scholars',
+    'yungs-better-ocean-monuments': 'divers',
+    'terralith': 'terralith',
+    'biomes-o-plenty': 'biomesoplenty',
+    'regions-unexplored': 'regions_unexplored',
+    'oh-the-biomes-weve-gone': 'biomeswevegone',
+}
+# What Modrinth doesn't say that a mod needs.
+ALSO_NEEDS = {'biomes-o-plenty': ('glitchcore', 'terrablender')}
+# Mods with trees that grow through a camp, like a village can be built through it.
+BIG_TREES = ('oh-the-biomes-weve-gone',)
+# Camps that other mods have from Minecraft 26.4 on, with the least dirt paths.
+SANDY_CAMPS = {'terralith': ('ancient_sands', 'red_oasis', 'bryce_canyon', 'ice_marsh')}
+GAME_MODS = ('sodium', 'lithium')
+CLIENT_ONLY = ('sodium',)
 RELICS = {'felt_wraps': 'muffled', 'forged_signet': 'disguised', 'pearl_charm': 'clear_headed', 'reed_sandals': 'light_footed'}
 PLAYER = 'Tester'
 PLAYER_ID = uuid.UUID(bytes=hashlib.md5(f'OfflinePlayer:{PLAYER}'.encode()).digest(), version=3)
@@ -157,13 +175,34 @@ def fabric_api(mc):
     return file['url'], file['filename']
 
 
-def mods(work, folder, root, mc, loader):
+@functools.cache
+def modrinth(slug, mc, loader):
+    """The newest files of a mod and of every mod it needs: {project: (address, name)}. Empty if it isn't out for this version."""
+    found = {}
+
+    def add(project):
+        query = f'https://api.modrinth.com/v2/project/{project}/version?game_versions=%5B%22{mc}%22%5D&loaders=%5B%22{loader}%22%5D'
+        versions = json.loads(fetch(query))
+        if not versions:
+            return False
+        version = versions[0]
+        file = next((file for file in version['files'] if file['primary']), version['files'][0])
+        found[version['project_id']] = file['url'], file['filename']
+        return all(need['project_id'] in found or add(need['project_id']) for need in version['dependencies']
+                   if need['dependency_type'] == 'required' and need['project_id'] and need['project_id'] != 'P7dR8mSH')  # Fabric API is there already
+    return found if add(slug) and all(add(need) for need in ALSO_NEEDS.get(slug, ())) else {}
+
+
+def mods(work, folder, root, mc, loader, others=()):
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     shutil.copy(jar(root, mc, loader), folder)
     if loader == 'fabric':
         url, name = fabric_api(mc)
         shutil.copy(download(url, work / 'downloads' / name), folder)
+    for slug in others:
+        for url, name in modrinth(slug, mc, loader).values():
+            shutil.copy(download(url, work / 'downloads' / f'{mc}-{loader}' / name), folder)
 
 
 # Server ---------------------------------------------------------------------------------------------------------------
@@ -244,15 +283,15 @@ def stop_process(process, seconds=60):
 
 
 class Server:
-    def __init__(self, work, mc, loader, root):
-        self.mc, self.loader, self.number = mc, loader, number(mc)
+    def __init__(self, work, mc, loader, root, others=()):
+        self.mc, self.loader, self.number, self.others = mc, loader, number(mc), others
         self.version = newest_loader(mc, loader)
         self.folder = work / 'servers' / f'{loader}-{mc}'
         self.logs = work / 'logs'
         self.clean_log = True
         self.process = None
         self.install(work)
-        mods(work, self.folder / 'mods', root, mc, loader)
+        mods(work, self.folder / 'mods', root, mc, loader, [mod for mod in others if mod not in CLIENT_ONLY])
         shutil.rmtree(self.folder / 'world', ignore_errors=True)
 
     def install(self, work):
@@ -373,6 +412,12 @@ class Server:
         check(found, f'fill said: {answer}')
         return int(found[1])
 
+    def clear_patches(self):
+        """How many blocks of suspicious dirt the camp had, also if it's up in the mountains. They are gone after this."""
+        x, z = self.camp
+        found = re.search(r'filled (\d+)', self.run(f'fill {x - 48} 50 {z - 48} {x + 63} 315 {z + 63} air replace {MOD}:suspicious_dirt'))
+        return int(found[1]) if found else 0
+
     def patches(self):
         """Where the camp's suspicious dirt is, by halving the box around it until it's one block."""
         x, z = self.camp
@@ -446,7 +491,7 @@ class Game:
         self.shots = work / 'screenshots'
         self.shots.mkdir(parents=True, exist_ok=True)
         self.process = self.screen = None
-        mods(work, self.folder / 'mods', root, server.mc, server.loader)
+        mods(work, self.folder / 'mods', root, server.mc, server.loader, server.others)
 
     def start(self):
         server = self.server
@@ -649,10 +694,10 @@ def page(camp, expedition, story, number_, mc):
     return f'{MOD}:torn_page{{Page:{content}}}' if number(mc) < (1, 20, 5) else f'{MOD}:torn_page[{MOD}:torn_page={content}]'
 
 
-def test_game(work, mc, loader, root):
+def test_game(work, mc, loader, root, others=()):
     """Plays a whole trip: dig, read, follow the map, use every relic, and recharge one."""
-    server = Server(work, mc, loader, root)
-    name = f'{mc}-{loader}'
+    server = Server(work, mc, loader, root, others)
+    name = '-'.join((mc, loader, *others))
     with playing(work, server, root, name) as game:
         server.run(f'clear {PLAYER}')
         answer = server.run(f'recipe give {PLAYER} {MOD}:field_journal')
@@ -745,6 +790,85 @@ def use_key(game):
     check(not server.test(f'data block {x} 250 {z + 2} server_data.rewarded_players[0]'), 'The vault should have forgotten the player')
 
 
+# Other mods -----------------------------------------------------------------------------------------------------------
+
+def test_destination(work, mc, loader, root, mod):
+    """A mod that replaces a structure: the expedition that was headed there still has somewhere to go."""
+    server = Server(work, mc, loader, root, (mod,))
+    try:
+        server.start()
+        answer = server.run(f'locate structure #{MOD}:destination/{OTHER_MODS[mod]}')
+        check('is at' in answer, f'The {OTHER_MODS[mod]} are headed nowhere: {answer}')
+        say(f'  {answer}')
+        server.stop()
+    finally:
+        server.kill()
+
+
+def test_biomes(work, mc, loader, root, mod, camps=8):
+    """A mod that adds biomes: they have camps, and every camp has its six patches."""
+    server = Server(work, mc, loader, root, (mod,))
+    space, seen = OTHER_MODS[mod], {}
+    own = ROOT / ('26.x/common/versions/26.4' if server.number >= (26, 3) else '1.21.1/common') / f'src/main/resources/data/{MOD}/tags/worldgen/biome/has_structure'
+    biomes = {value['id'] for file in own.glob('camp_*.json') for value in json.loads(file.read_text())['values'] if isinstance(value, dict)}
+    biomes = sorted(biome for biome in biomes if biome.startswith(space + ':'))
+    try:
+        server.start()
+        for i in range(camps * 3):
+            if len(seen) == camps:
+                break
+            start = (i % 6 * 1500 - 3750, i // 6 * 1500 - 3750)
+            answer = server.run(f'execute positioned {start[0]} 100 {start[1]} run locate structure #{MOD}:camps')
+            check('is at' in answer, f'No camp: {answer}')
+            server.find_camp(start)
+            x, z = server.camp
+            if server.camp not in seen:
+                structure = re.search(r'\((.+?)\)', answer)
+                biome = next((biome for biome in biomes if server.test(f'biome {x + 8} 100 {z + 8} {biome}')), structure[1] if structure else '')
+                seen[server.camp] = server.clear_patches(), biome
+            server.run('forceload remove all')
+        say(f'  {mod} {mc}: ' + ', '.join(f'{patches} patches in {biome}' for patches, biome in seen.values()))
+        check(any(biome.startswith(space + ':') for _, biome in seen.values()), f'None of the camps is in a biome of {mod}')
+        for (x, z), (patches, biome) in seen.items():
+            if patches != 6:
+                # A village or a tree can cover a part of a camp. What matters is still in there, if there are four patches left.
+                answer = server.run(f'execute positioned {x} 100 {z} run locate structure #minecraft:village')
+                village = re.search(r'\[(-?\d+), ~, (-?\d+)\]', answer)
+                covered = mod in BIG_TREES or village and math.dist((x, z), (int(village[1]), int(village[2]))) < 120
+                check(patches >= 4 and covered, f'The camp at {x}, {z} ({biome}) has {patches} patches')
+        placed = []
+        for i, camp in enumerate(SANDY_CAMPS.get(mod, ()) * 4 if server.number >= (26, 4) else ()):
+            server.camp = 20000 + i * 160, 20000
+            server.load_camp()
+            answer = server.run(f'place structure {space}:abandoned_camp/{camp} {server.camp[0] + 8} 100 {server.camp[1] + 8}')
+            check('Generated' in answer, answer)
+            placed.append((camp, server.clear_patches()))
+            server.run('forceload remove all')
+        if placed:
+            say(f'  {mod} {mc}, placed: {placed}')
+        check(all(patches == 6 for _, patches in placed), 'A camp has fewer than six patches')
+        server.stop()
+    finally:
+        server.kill()
+
+
+def mod_tests(work, root, wanted, loaders):
+    """Every mod on the newest version of every line that it's out for, with each loader."""
+    for mc in wanted:
+        if mc != lines()[line_of(mc)][-1]:
+            continue
+        for loader in loaders:
+            for mod, space in OTHER_MODS.items():
+                if modrinth(mod, mc, loader):
+                    test = test_destination if space in ('scholars', 'divers') else test_biomes
+                    # From 26.3 on the camps are the game's own, so they're only in the biomes of mods that add them.
+                    if test == test_destination or number(mc) < (26, 3) or mod == 'terralith':
+                        yield f'mods {mc} {loader} {mod}', functools.partial(test, work, mc, loader, root, mod)
+            others = tuple(mod for mod in GAME_MODS if modrinth(mod, mc, loader))
+            if others and mc in games():
+                yield f'mods {mc} {loader} {" ".join(others)}', functools.partial(test_game, work, mc, loader, root, others)
+
+
 # Worlds ---------------------------------------------------------------------------------------------------------------
 
 def test_move(work, old, name, stages):
@@ -834,7 +958,7 @@ def main():
     parser.add_argument('--accept-eula', action='store_true', help='you accept https://aka.ms/MinecraftEULA for the servers')
     parser.add_argument('--mc', action='append', default=[], help='only this Minecraft version (26.4 also means 26.4.1). Can be given more than once')
     parser.add_argument('--loader', action='append', choices=LOADERS, help='only this loader. Can be given more than once')
-    parser.add_argument('--only', action='append', choices=('servers', 'games', 'worlds'), help='only this part. Can be given more than once')
+    parser.add_argument('--only', action='append', choices=('servers', 'games', 'worlds', 'mods'), help='only this part. Can be given more than once')
     parser.add_argument('--name', action='append', help='only the tests with this in their name')
     parser.add_argument('--jars', type=Path, default=ROOT, help='test the jars of another checkout')
     parser.add_argument('--old', type=Path, help='a checkout of the last release with its jars built, for worlds that move')
@@ -842,7 +966,7 @@ def main():
     options = parser.parse_args()
     if not options.accept_eula:
         parser.error('running a server needs --accept-eula')
-    parts = options.only or ['servers', 'games', 'worlds']
+    parts = options.only or ['servers', 'games', 'worlds', 'mods']
     if 'worlds' in parts and not options.old:
         parser.error('worlds that move need --old, or leave them out with --only')
     work, loaders = options.work.resolve(), options.loader or list(LOADERS)
@@ -856,6 +980,8 @@ def main():
         tests += [(f'game {mc} {loader}', functools.partial(test_game, work, mc, loader, options.jars.resolve())) for mc in wanted if mc in games() for loader in loaders]
     if 'worlds' in parts:
         tests += [(f'world {name}', functools.partial(test_move, work, options.old.resolve(), name, stages)) for name, stages in moves(options.old.resolve(), options.jars.resolve(), options.mc, loaders).items()]
+    if 'mods' in parts:
+        tests += mod_tests(work, options.jars.resolve(), wanted, loaders)
     failed = []
     tests = [(name, test) for name, test in tests if not options.name or any(part in name for part in options.name)]
     for name, test in tests:

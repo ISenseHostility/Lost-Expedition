@@ -79,6 +79,22 @@ public final class DigSite {
         return Find.SUPPLY;
     }
 
+    /**
+     * What else comes out of the last patch, right after {@link #dig}: a find for every patch that got lost under a building.
+     * Those that a player broke are wasted.
+     */
+    public List<Find> digCovered() {
+        List<Find> finds = new ArrayList<>();
+        // All the others have been used if there is nothing else left in the ground. This one is used as well by now.
+        for (int covered = PATCHES - this.patchesUsed; covered > 0; covered--) {
+            this.buried.stream().filter(find -> find != Find.SUPPLY).findFirst().ifPresent(find -> {
+                this.buried.remove(find);
+                finds.add(find);
+            });
+        }
+        return finds;
+    }
+
     /** A patch was broken before anyone brushed it. */
     public void loseUntouchedPatch() {
         this.patchesUsed++;
