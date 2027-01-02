@@ -153,15 +153,21 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
-      # Without a cache. It would also remember that a server didn't have a file for a moment, and then every rerun fails.
       - uses: gradle/actions/setup-gradle@v4
         if: env.SELECTED == 'true'
-        with:
-          cache-disabled: true
 
+      # A download server that has a bad moment shouldn't stop a release. The cache remembers files that were missing then,
+      # so another try has to ask again.
       - name: Build
         if: env.SELECTED == 'true'
-        run: bash ./gradlew ${{ matrix.build }}
+        run: |
+          bash ./gradlew ${{ matrix.build }} && exit 0
+          for try in 2 3; do
+            echo "::warning::The build failed. Trying again in two minutes."
+            sleep 120
+            bash ./gradlew ${{ matrix.build }} --refresh-dependencies && exit 0
+          done
+          exit 1
 
       - name: Run the game tests
         if: env.SELECTED == 'true'
