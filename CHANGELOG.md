@@ -2,6 +2,17 @@
 
 Every version comes out for all LTS versions of Minecraft: 1.20.1, 1.21.1 and 26.x (26.1 to 26.4.1).
 
+## [1.2.0]
+
+For worlds with other mods that change what the world looks like, and two fixes for every world.
+
+- **YUNG's Better Desert Temples and Better Ocean Monuments** replace Minecraft's own pyramids and monuments. When you read the last page of the Scholars or the Divers, the game searched for one that wasn't there, and froze for minutes. Now the map takes you to YUNG's version.
+- **Terralith on 26.4:** the camps that Terralith adds always have six patches of suspicious dirt. Some had only a few dirt paths to hide things under, or none at all, and then pages and the relic were missing.
+- **More camps with biome mods,** on 1.20.1 to 26.2: the mod's own camps now also turn up in the forests, plains, taigas, savannas and jungles of Terralith, Biomes O' Plenty, Regions Unexplored and Oh The Biomes We've Gone. Look in chunks you haven't visited yet.
+- **Fixed:** a village right on top of a camp could cover so many patches that a page or the relic was lost. Now the last patch also gives you what was under the others. This works for camps that are already in your world, too. Patches that you break yourself are still wasted.
+- **Fixed:** the netherrack of a ruined portal next to a camp covered patches as well. In newly generated places, it leaves them alone.
+- **For data packs:** the new block tag `lost_expedition:camp_ground` says what else can become suspicious dirt in a camp with fewer than six dirt paths.
+
 ## [1.1.0]
 
 A new expedition. Update the server and the players together: there's a new item, so the old and the new version can't play with each other.

@@ -133,6 +133,7 @@ These tags and tables can be changed as well:
 | File | What it's for |
 | --- | --- |
 | Structure tag `lost_expedition:camps` | Structures that get suspicious dirt. It replaces dirt paths in the first piece of the structure. |
+| Block tag `lost_expedition:camp_ground` | What it replaces as well, if there are fewer than six dirt paths: dirt, sand, gravel and the like |
 | Structure tags `lost_expedition:destination/…` | Where the built-in expeditions were headed: `miners`, `locksmiths`, `deserters`, `divers`, `scholars` |
 | Item tag `lost_expedition:common_finds` | Finds that can be a Relic Scrap instead, at every brushing site |
 | Entity type tag `lost_expedition:fooled_by_signet` | Mobs that the Forged Signet works on |
@@ -144,8 +145,10 @@ These tags and tables can be changed as well:
 
 - **Existing worlds:** camps get their suspicious dirt when they generate, so look in chunks you haven't visited yet. Everything else works right away.
 - **Moving to a newer Minecraft:** journals, camps, Torn Pages and charges move along with your world, from 1.20.1 all the way to 26.x. Make a backup first, like for any update.
-- **World generation mods:** the mod's own camps generate in vanilla biomes. Add modded biomes to the biome tags above.
-- **Other mods' structures:** add a structure to the `camps` tag and it takes part, if there are dirt paths in its first piece.
+- **Biome mods:** up to 26.2, the mod's own camps also generate in the biomes of Terralith, Biomes O' Plenty, Regions Unexplored and Oh The Biomes We've Gone. Add the biomes of other mods to the biome tags above. From 26.3 on, the camps are Minecraft's own. Terralith for 26.4 adds more of them, and those take part as well.
+- **YUNG's Better Desert Temples and Better Ocean Monuments:** the Scholars and the Divers are headed for these instead. For another mod that replaces a destination with a structure of its own, add that to the `destination/…` tag.
+- **Sodium and Lithium:** tested together with this mod on 1.20.1, 1.21.1 and 26.4.1.
+- **Other mods' structures:** add a structure to the `camps` tag and it takes part, if its first piece has dirt paths or other open ground.
 - **Other mods' brushing sites:** they can hold Relic Scraps too, as long as they use suspicious sand, suspicious gravel or blocks built on them.
 - **Multiplayer:** a camp's finds are shared, but every player has their own journal. A page belongs to whoever reads it.
 
@@ -193,7 +196,7 @@ cd Lost-Expedition/26.x
 
 **Tests:** `:fabric:runGametest` runs the game tests. `:fabric:runWorldCheck` generates a normal world, digs up six camps in it and follows them to their destinations. (It needs `eula=true` in the run folder's `eula.txt` the first time.)
 
-[`test/servertest.py`](test/servertest.py) tests the finished jars: on real servers for every version, with a real game that plays a whole trip, and with worlds that move to a newer version. Build the jars first, then see `python3 test/servertest.py --help`.
+[`test/servertest.py`](test/servertest.py) tests the finished jars: on real servers for every version, with a real game that plays a whole trip, with worlds that move to a newer version, and next to other mods. Build the jars first, then see `python3 test/servertest.py --help`.
 
 **Assets and data:** textures, camps, stories and data files are generated for every version by [`tools/generate.py`](tools/generate.py). Edit the files in `tools/`, not the ones in `src/main/resources`, then run `python3 tools/generate.py`.
 
