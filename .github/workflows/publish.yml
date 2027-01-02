@@ -153,8 +153,11 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
+      # Without a cache. It would also remember that a server didn't have a file for a moment, and then every rerun fails.
       - uses: gradle/actions/setup-gradle@v4
         if: env.SELECTED == 'true'
+        with:
+          cache-disabled: true
 
       - name: Build
         if: env.SELECTED == 'true'
